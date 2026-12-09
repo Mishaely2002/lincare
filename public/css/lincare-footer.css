@@ -1,0 +1,58 @@
+/* Footer top block (brand · explore · stores). Plain CSS, no build step. */
+.lc-foot { --f-navy: #0B1585; --f-deep: #08085A; --f-red: #E80909; --f-blue: #0500FE; --f-muted: #4A4F75;
+    display: grid; gap: 2.5rem; padding-top: 4rem; padding-bottom: 3rem; color: var(--f-deep); }
+.lc-foot__col { min-width: 0; }
+
+/* Column headings share one look so they line up. */
+.lc-foot__head { display: flex; align-items: center; gap: .7rem; margin-bottom: 1.4rem; }
+.lc-foot__head-icon { display: flex; align-items: center; justify-content: center; width: 2.4rem; height: 2.4rem; border-radius: .7rem; background: #fff; color: var(--f-blue); box-shadow: 0 6px 16px -10px rgba(8,8,90,.45); flex-shrink: 0; }
+.lc-foot__head-icon svg { width: 1.25rem; height: 1.25rem; }
+.lc-foot__title { font-size: 1.05rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--f-navy); line-height: 1.1; }
+.lc-foot__title::after { content: ""; display: block; width: 2.5rem; height: 3px; margin-top: .4rem; border-radius: 3px; background: var(--f-red); }
+
+/* Brand */
+.lc-foot__brand { display: flex; align-items: center; gap: 1rem; }
+.lc-foot__logo { display: flex; align-items: center; justify-content: center; width: 8.5rem; height: 4.75rem; padding: .6rem .9rem; flex-shrink: 0; border-radius: 1rem; background: #fff; box-shadow: 0 10px 28px -16px rgba(8,8,90,.45); }
+.lc-foot__logo img { width: 100%; height: auto; mix-blend-mode: multiply; }
+.lc-foot__name { font-size: 1.5rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; color: var(--f-navy); }
+.lc-foot__name::after { content: ""; display: block; width: 3rem; height: 3px; margin-top: .45rem; border-radius: 3px; background: var(--f-red); }
+.lc-foot__tag { margin-top: .5rem; font-size: .8rem; font-weight: 600; color: var(--f-muted); }
+.lc-foot__about { margin-top: 1.25rem; max-width: 22rem; font-size: .95rem; line-height: 1.6; color: var(--f-muted); }
+
+/* Explore */
+.lc-foot__links { display: grid; gap: .25rem; }
+.lc-foot__links a { display: inline-flex; align-items: center; gap: .6rem; padding: .35rem 0; font-weight: 600; font-size: .95rem; color: var(--f-deep); transition: color .15s, transform .15s; }
+.lc-foot__links a svg { width: .95rem; height: .95rem; color: var(--f-red); transition: transform .15s; }
+.lc-foot__links a:hover { color: var(--f-blue); }
+.lc-foot__links a:hover svg { transform: translateX(3px); }
+
+/* Stores */
+.lc-foot__stores { display: grid; gap: 1rem; }
+.lc-store { display: flex; flex-direction: column; gap: .75rem; padding: 1.25rem 1.3rem; border-radius: 1.1rem; background: #fff; border: 1px solid rgba(8,8,90,.06); box-shadow: 0 12px 30px -20px rgba(8,8,90,.45); }
+.lc-store__name { display: flex; align-items: center; gap: .55rem; font-size: 1.1rem; font-weight: 800; color: var(--f-navy); line-height: 1.2; }
+.lc-store__pin { display: flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; flex-shrink: 0; border-radius: 999px; background: #FDECEC; color: var(--f-red); }
+.lc-store__pin svg { width: 1.05rem; height: 1.05rem; }
+.lc-store__addr { font-size: .92rem; line-height: 1.5; color: var(--f-muted); }
+.lc-store__phone { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; margin-top: auto; padding-top: .75rem; border-top: 1px dashed rgba(8,8,90,.14); }
+.lc-store__phone a { display: inline-flex; align-items: center; gap: .45rem; font-weight: 700; color: var(--f-blue); white-space: nowrap; }
+.lc-store__phone a:hover { text-decoration: underline; }
+.lc-store__phone a svg { width: 1.05rem; height: 1.05rem; }
+.lc-store__label { font-size: .8rem; font-weight: 600; color: var(--f-muted); background: #EEF1FE; padding: .15rem .55rem; border-radius: 999px; white-space: nowrap; }
+
+/* Layout by width */
+@media (min-width: 560px) {
+    .lc-foot__stores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 768px) {
+    .lc-foot { grid-template-columns: 1.3fr 1fr; column-gap: 3rem; }
+    .lc-foot__col--stores { grid-column: 1 / -1; }
+}
+@media (min-width: 1180px) {
+    .lc-foot { grid-template-columns: .95fr auto 1.85fr; column-gap: 0; }
+    .lc-foot__col--stores { grid-column: auto; }
+    .lc-foot__col + .lc-foot__col { padding-left: 2rem; margin-left: 2rem; border-left: 1px solid rgba(8,8,90,.12); }
+    .lc-foot__links a { white-space: nowrap; }
+    .lc-store { padding: 1.15rem 1.1rem; }
+    .lc-foot__brand { flex-direction: column; align-items: flex-start; gap: 1.1rem; }
+    .lc-foot__logo { width: 10rem; height: 4.5rem; }
+}

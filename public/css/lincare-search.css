@@ -1,0 +1,55 @@
+/* Search experience: highlights, facets, filter chips, autocomplete extras, live results. Plain CSS, no build step. */
+
+/* Matched words in product names (results and autocomplete). */
+.lc-hl mark, #search-suggestions mark {
+    background: #E6EAFF; color: inherit; border-radius: 3px; padding: 0 1px;
+    box-decoration-break: clone; -webkit-box-decoration-break: clone;
+}
+
+/* Facet rows: name + count. */
+.lc-facet {
+    display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+    padding: .38rem .5rem; border-radius: .5rem; font-weight: 500; color: #0B1437;
+}
+.lc-facet:hover { background: #EEF1FF; color: #0500FE; }
+.lc-facet.is-active { background: #0500FE; color: #fff; }
+.lc-facet.is-active .lc-facet__n { background: rgba(255,255,255,.22); color: #fff; }
+.lc-facet__n {
+    flex: none; min-width: 1.6rem; padding: .05rem .45rem; border-radius: 999px;
+    background: #EEF1FF; color: #0500FE; font-size: 12px; font-weight: 700; text-align: center;
+}
+.lc-facet-list { max-height: 16rem; overflow-y: auto; }
+
+/* Active filter chips. */
+.lc-chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+.lc-chip {
+    display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .75rem; border-radius: 999px;
+    background: #EEF1FF; color: #0500FE; font-size: 13px; font-weight: 600;
+}
+.lc-chip:hover { background: #DDE3FF; }
+.lc-chip--clear { background: transparent; color: #4B5675; text-decoration: underline; }
+
+/* Filter panel: collapsible on phones, always open on large screens. */
+.lc-filters > summary { list-style: none; }
+.lc-filters > summary::-webkit-details-marker { display: none; }
+.lc-filters__toggle {
+    display: flex; align-items: center; gap: .5rem; padding: .85rem 1.1rem; cursor: pointer;
+    font-weight: 700; color: #0B1437;
+}
+@media (min-width: 1024px) { .lc-filters__toggle { display: none; } }
+@media (max-width: 1023px) { .lc-filters[open] > .lc-filters__toggle { border-bottom: 1px solid #E5E8F2; } }
+
+.lc-sort-top .field { min-width: 11rem; }
+/* The sidebar has its own sort menu on large screens. */
+@media (min-width: 1024px) { .lc-sort-top { display: none; } }
+
+/* Autocomplete: popular searches + discount tag. */
+.lc-pop { display: flex; flex-wrap: wrap; gap: .4rem; padding: .25rem .6rem .6rem; }
+.lc-pop a {
+    padding: .3rem .7rem; border-radius: 999px; background: #F2F4FA; color: #0B1437; font-size: 13px; font-weight: 600;
+}
+.lc-pop a:hover, .lc-pop a[aria-selected="true"] { background: #EEF1FF; color: #0500FE; }
+.lc-sugg-off { margin-left: .35rem; padding: 0 .35rem; border-radius: 4px; background: #E80909; color: #fff; font-size: 11px; font-weight: 700; }
+
+/* Live results: dim while the next page of results loads. */
+[data-live-results].is-loading { opacity: .55; pointer-events: none; transition: opacity .15s; }

@@ -1,0 +1,17 @@
+# Security: only the public/ folder is meant to be reachable from the web.
+# Everything else in this project (.env, storage/, config/, database/, vendor/, logs...) is blocked.
+# public/ has its own .htaccess, which takes over for every URL under /public/.
+
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # Visiting the project folder itself goes to the site.
+    RewriteRule ^$ public/ [R=302,L]
+    # Anything outside public/ is refused.
+    RewriteRule !^public(/|$) - [F,L]
+</IfModule>
+
+<IfModule !mod_rewrite.c>
+    Require all denied
+</IfModule>

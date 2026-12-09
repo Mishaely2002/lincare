@@ -1,0 +1,91 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../views/**/*.blade.php';
+@source '../../public/js/app.js';
+@source '../../app/**/*.php';
+
+/* LinCare brand tokens (PROJECT.md §3.2). Blue dominant, red for emphasis. */
+@theme {
+    --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+
+    --color-brand: #0500fe;
+    --color-brand-600: #0400d4;
+    --color-brand-700: #0300a8;
+    --color-brand-50: #eef0ff;
+    --color-brand-100: #e3e6ff;
+    --color-red: #e80909;
+    --color-red-600: #c40707;
+    --color-red-50: #fdecec;
+    --color-deep: #08085a;
+    --color-light: #f7f7f7;
+    --color-ink: #08085a;
+    --color-muted: #5b5f77;
+    --color-line: #e6e8f0;
+    --color-ok: #0f7a3d;
+    --color-warn: #9a5b00;
+
+    --radius-card: 1rem;
+    --shadow-card: 0 1px 2px rgb(8 8 90 / 0.04), 0 8px 24px -12px rgb(8 8 90 / 0.12);
+    --shadow-float: 0 20px 50px -20px rgb(8 8 90 / 0.25);
+}
+
+@layer base {
+    html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+    body { @apply bg-white text-ink antialiased font-sans; }
+    h1, h2, h3, h4 { @apply text-deep font-bold; letter-spacing: -0.035em; }
+    :focus-visible { outline: 3px solid var(--color-brand); outline-offset: 2px; border-radius: 6px; }
+    [x-cloak], [hidden] { display: none !important; }
+}
+
+@layer components {
+    .container-site { @apply mx-auto w-full max-w-[1180px] px-5 sm:px-8; }
+
+    .eyebrow { @apply inline-flex items-center gap-3 text-xs font-bold uppercase tracking-[0.18em] text-red; }
+    .eyebrow::before { content: ''; @apply block h-0.5 w-5 bg-red; }
+
+    .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-[15px] font-semibold transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-50; }
+    .btn-sm { @apply px-3.5 py-2 text-sm; }
+    .btn-primary { @apply bg-brand text-white hover:bg-brand-700; }
+    .btn-red { @apply bg-red text-white hover:bg-red-600; }
+    .btn-deep { @apply bg-deep text-white hover:bg-brand-700; }
+    .btn-outline { @apply border border-line bg-white text-deep hover:border-brand hover:text-brand; }
+    .btn-ghost { @apply text-deep hover:bg-brand-50; }
+    .link-arrow { @apply inline-flex items-center gap-2 font-semibold text-deep hover:text-brand; }
+
+    .card { @apply rounded-[var(--radius-card)] border border-line bg-white shadow-[var(--shadow-card)] transition-shadow duration-200; }
+
+    .field-label { @apply mb-1.5 block text-sm font-semibold text-deep; }
+    .field { @apply block w-full rounded-lg border border-line bg-white px-3.5 py-2.5 text-[15px] text-ink placeholder:text-muted/70 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20; }
+    .field-error { @apply mt-1 text-sm font-medium text-red; }
+    .field.is-invalid { @apply border-red; }
+
+    .badge { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold; }
+    .badge-ok { @apply bg-green-50 text-ok; }
+    .badge-warn { @apply bg-amber-50 text-warn; }
+    .badge-out { @apply bg-red-50 text-red-600; }
+    .badge-brand { @apply bg-brand-50 text-brand; }
+    .badge-info { @apply bg-blue-50 text-blue-600; }
+    .badge-primary { @apply bg-brand-100 text-brand; }
+    .badge-danger { @apply bg-red-50 text-red-600; }
+
+    .price { @apply font-bold tabular-nums text-deep; }
+
+    .alert { @apply flex gap-3 rounded-xl border px-4 py-3 text-sm; }
+    .alert-ok { @apply border-green-200 bg-green-50 text-ok; }
+    .alert-warn { @apply border-amber-200 bg-amber-50 text-warn; }
+    .alert-error { @apply border-red/20 bg-red-50 text-red-600; }
+    .alert-info { @apply border-brand-100 bg-brand-50 text-deep; }
+
+    .skeleton { @apply animate-pulse rounded bg-line/70; }
+
+    /* Search highlight in autocomplete */
+    #search-suggestions mark { @apply rounded-sm bg-brand-100 px-0.5 text-brand; }
+
+    /* Zoom lens cursor */
+    [data-stage] { cursor: crosshair; }
+    [data-stage][data-zoom] { cursor: zoom-in; }
+
+    /* Gallery fullscreen improvements */
+    [data-fs-stage] { touch-action: none; }
+}

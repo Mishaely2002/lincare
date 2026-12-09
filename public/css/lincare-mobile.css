@@ -1,0 +1,71 @@
+/* Site-wide responsive fixes (loaded on every page from layouts/base). Plain CSS, no build step. */
+
+/* Grid items may shrink below their content width, so one wide child (a scrolling tab bar,
+   a long row) can no longer push the whole page wider than the phone screen. */
+.grid > * { min-width: 0; }
+
+/* Keep "TSh 17,500" on one line. */
+.price { white-space: nowrap; }
+
+img, video { max-width: 100%; }
+
+/* ── Supermarket header ────────────────────────────────── */
+@media (max-width: 639px) {
+    /* Logo + icons on the first row, full-width search on its own row. */
+    .lc-shop-top { flex-wrap: wrap; row-gap: .6rem; padding-bottom: .75rem; }
+    .lc-shop-top input[type="search"] { padding-right: 5.5rem; font-size: 16px; } /* 16px stops iOS zooming in */
+
+    /* Blue menu: one tidy row instead of three. */
+    .lc-shopnav { position: relative; flex-wrap: nowrap; justify-content: space-between; gap: 0; padding-top: .3rem; padding-bottom: .3rem; }
+    .lc-shopnav > a, .lc-shopnav > details > summary { padding: .5rem .55rem; font-size: 14px; gap: .3rem; }
+    .lc-shopnav > a > svg, .lc-shopnav > details > summary > svg:first-child { display: none; }
+    .lc-shopnav > details.lc-nav-account { display: none; } /* the round account button in the top row covers this */
+
+    /* Categories menu opens full-width under the bar instead of running off-screen. */
+    .lc-shopnav > details.lc-dd-cat { position: static; }
+    .lc-shopnav > details.lc-dd-cat > div { left: .75rem; right: .75rem; width: auto; max-height: 70vh; overflow-y: auto; }
+}
+
+/* ── Product cards ─────────────────────────────────────── */
+@media (max-width: 639px) {
+    .lc-pc-foot { flex-direction: column; align-items: stretch; gap: .6rem; }
+    .lc-pc-foot form, .lc-pc-foot form .btn { width: 100%; }
+    .lc-pc-foot .badge-out { align-self: flex-start; }
+}
+
+/* ── Cart rows ─────────────────────────────────────────── */
+@media (max-width: 639px) {
+    /* Quantity box and line total on one row, "Remove" underneath — the same on every row. */
+    .lc-cart-actions { flex-wrap: wrap; row-gap: .5rem; }
+    .lc-cart-actions > form:last-child { flex-basis: 100%; }
+}
+
+/* ── Account menu: all six links visible as a 3×2 grid on phones/tablets ── */
+@media (max-width: 1023px) {
+    .lc-acct-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
+    .lc-acct-tabs a, .lc-acct-tabs button { justify-content: center; flex-direction: column; gap: .25rem; padding: .6rem .25rem; font-size: 13px; text-align: center; white-space: normal; }
+}
+
+/* ── Account "at a glance" tiles: icon above the figure so amounts fit ── */
+@media (max-width: 639px) {
+    .lc-stats > * { flex-direction: column; align-items: flex-start; gap: .5rem; }
+    .lc-stats > * .truncate { white-space: nowrap; overflow: visible; text-overflow: clip; font-size: 1.15rem; }
+}
+
+/* ── Order tables become stacked cards on phones ───────── */
+@media (max-width: 639px) {
+    .lc-rtable, .lc-rtable tbody, .lc-rtable tr, .lc-rtable td { display: block; width: 100%; }
+    .lc-rtable thead { display: none; }
+    .lc-rtable tbody { background: transparent; border: 0; }
+    .lc-rtable tr { margin-bottom: .85rem; padding: .35rem 0; border: 1px solid #e6e8f2; border-radius: .9rem; background: #fff; box-shadow: 0 8px 20px -16px rgba(8,8,90,.4); }
+    .lc-rtable tr + tr { border-top: 1px solid #e6e8f2; }
+    .lc-rtable td { padding: .45rem 1rem !important; text-align: left !important; }
+    .lc-rtable td[data-label] { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-top: 1px dashed #eceef6; }
+    .lc-rtable td[data-label]::before { content: attr(data-label); font-size: .72rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #6b7090; }
+    .lc-rtable td.lc-rtable__action { padding-top: .6rem !important; padding-bottom: .7rem !important; }
+    .lc-rtable td.lc-rtable__action a, .lc-rtable td.lc-rtable__action button { display: block; width: 100%; padding: .6rem; border-radius: .7rem; background: #EEF1FE; text-align: center; text-decoration: none; }
+    .lc-rtable td.lc-rtable__action form { display: block; }
+}
+
+/* ── Tables inside cards scroll sideways instead of stretching the page ── */
+.overflow-x-auto { -webkit-overflow-scrolling: touch; }
