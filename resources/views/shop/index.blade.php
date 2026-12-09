@@ -30,7 +30,7 @@
                     <a href="{{ route('shop.catalogue') }}" class="btn btn-red mt-6 self-start rounded-full px-7 shadow-lg shadow-red/30">Shop Now <x-lc-icon name="arrow-right" class="size-4" /></a>
                 </div>
                 @if ($maxDiscount >= 5)
-                    <a href="{{ route('shop.offers') }}" class="absolute bottom-5 right-5 flex size-28 flex-col items-center justify-center rounded-full bg-red text-center leading-none text-white shadow-xl ring-4 ring-white sm:bottom-8 sm:right-10 sm:size-36" aria-label="Offers up to {{ $maxDiscount }}% off">
+                    <a href="{{ route('shop.offers') }}" class="lc-hero-badge absolute bottom-5 right-5 flex size-28 flex-col items-center justify-center rounded-full bg-red text-center leading-none text-white shadow-xl ring-4 ring-white sm:bottom-8 sm:right-10 sm:size-36" aria-label="Offers up to {{ $maxDiscount }}% off">
                         <span class="text-xs font-bold sm:text-sm">Up to</span>
                         <span class="text-3xl font-extrabold sm:text-5xl">{{ $maxDiscount }}%</span>
                         <span class="text-sm font-extrabold sm:text-lg">OFF</span>

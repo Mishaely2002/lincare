@@ -212,3 +212,21 @@
         window.addEventListener('popstate', () => loadResults(location.href, false));
     }
 })();
+
+// Missing product photos: swap the browser's broken-image icon and alt text for a basket placeholder.
+(function () {
+    const placeholder = 'data:image/svg+xml,' + encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#0500FE" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="m5 11 4-7M19 11l-4-7M2 11h20M3.5 11l1.6 7.4A2 2 0 0 0 7 20h10a2 2 0 0 0 1.9-1.6L20.5 11M9 15v2M15 15v2M12 15v2"/></svg>');
+    const fix = (img) => {
+        if (!img || img.tagName !== 'IMG' || img.dataset.lcBroken) return;
+        img.dataset.lcBroken = '1';
+        img.removeAttribute('srcset');
+        img.closest('picture')?.querySelectorAll('source').forEach((s) => s.remove());
+        img.src = placeholder;
+        img.classList.add('lc-img-broken');
+    };
+    document.addEventListener('error', (e) => fix(e.target), true);
+    // Images that failed before this script ran.
+    document.querySelectorAll('img').forEach((img) => { if (img.complete && img.naturalWidth === 0 && img.getAttribute('src')) fix(img); });
+})();
