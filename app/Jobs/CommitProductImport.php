@@ -24,6 +24,11 @@ class CommitProductImport implements ShouldQueue
 
     public function handle(ProductImportService $service): void
     {
+        // Also runs right after a web response (no queue worker on shared hosting): do not stop
+        // half-way because of the web time limit or because the admin closed the page.
+        @set_time_limit(0);
+        @ignore_user_abort(true);
+
         $service->commit($this->import, $this->actor);
     }
 

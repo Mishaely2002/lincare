@@ -270,4 +270,35 @@ class ProductImportTest extends TestCase
         @unlink("$dir/t.xlsx");
         @unlink("$dir/e.csv");
     }
+    /** The real admin form: a CSV saved with a UTF-8 BOM (as Excel and the sample file do) plus a photo ZIP. */
+    public function test_admin_can_upload_a_csv_and_photo_zip_through_the_import_form(): void
+    {
+        \Illuminate\Support\Facades\Bus::fake();
+        $admin = $this->userWithRole(Access::SUPER_ADMIN);
+
+        $dir = sys_get_temp_dir();
+        file_put_contents("$dir/products-sample.csv", "\xEF\xBB\xBF"."sku,name,category,unit,price,images\nR-9,Rice 9,rice,kg,1000,R-9.jpg\n");
+        $zipPath = "$dir/product-images.zip";
+        $zip = new \ZipArchive;
+        $zip->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
+        $zip->addFromString("R-9.jpg", $this->jpeg());
+        $zip->close();
+
+        $this->actingAs($admin);
+        \Livewire\Livewire::test(\App\Filament\Resources\ProductImports\Pages\ListProductImports::class)
+            ->callAction("upload", data: [
+                "file" => \Illuminate\Http\UploadedFile::fake()->createWithContent("products-sample.csv", file_get_contents("$dir/products-sample.csv")),
+                "images_zip" => \Illuminate\Http\UploadedFile::fake()->createWithContent("product-images.zip", file_get_contents($zipPath)),
+                "mode" => "upsert",
+            ])
+            ->assertHasNoActionErrors();
+
+        $import = ProductImport::latest("id")->firstOrFail();
+        $this->assertSame("products-sample.csv", $import->original_filename);
+        $this->assertSame("product-images.zip", $import->images_zip_filename);
+        Storage::disk("local")->assertExists($import->path);
+        Storage::disk("local")->assertExists($import->images_zip_path);
+        // Checked right after the response: works without a queue worker (shared hosting).
+        \Illuminate\Support\Facades\Bus::assertDispatchedAfterResponse(\App\Jobs\ValidateProductImport::class);
+    }
 }
