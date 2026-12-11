@@ -176,6 +176,28 @@ class StorefrontTest extends TestCase
         $this->assertTrue(User::where('email', 'juma@example.com')->firstOrFail()->hasVerifiedEmail());
     }
 
+    public function test_admins_signing_in_on_the_shop_page_land_on_the_admin_dashboard(): void
+    {
+        $admin = $this->userWithRole(Access::SUPER_ADMIN, ['password' => 'secret123']);
+
+        // They opened a customer page first, so the shop remembered it…
+        $this->get(route('account.dashboard'))->assertRedirect(route('login'));
+        // …but staff still go to the admin panel.
+        $this->post(route('login'), ['email' => $admin->email, 'password' => 'secret123'])->assertRedirect(url('/admin'));
+
+        // An admin page they were trying to open is kept.
+        auth()->logout();
+        $this->get(url('/admin/orders'));
+        session(['url.intended' => url('/admin/orders')]);
+        $this->post(route('login'), ['email' => $admin->email, 'password' => 'secret123'])->assertRedirect(url('/admin/orders'));
+
+        // Customers still return to where they were going.
+        auth()->logout();
+        $customer = $this->userWithRole(Access::CUSTOMER, ['password' => 'secret123']);
+        $this->get(route('account.orders.index'))->assertRedirect(route('login'));
+        $this->post(route('login'), ['email' => $customer->email, 'password' => 'secret123'])->assertRedirect(route('account.orders.index'));
+    }
+
     public function test_inactive_users_cannot_sign_in(): void
     {
         $user = $this->userWithRole(Access::CUSTOMER, ['password' => 'secret123', 'is_active' => false]);

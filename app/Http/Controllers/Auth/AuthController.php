@@ -51,6 +51,15 @@ class AuthController extends Controller
         $cart->mergeGuestCartInto($user, $guestCart);
         $request->session()->forget(CartService::SESSION_KEY);
 
+        // Staff always land in the admin panel (or the admin page they were trying to open),
+        // never on a customer page they happened to visit before signing in.
+        if ($user->isStaff()) {
+            $intended = (string) $request->session()->pull('url.intended', '');
+            $admin = url('/admin');
+
+            return redirect()->to(str_starts_with($intended, $admin) ? $intended : $admin);
+        }
+
         return redirect()->intended($user->homeUrl());
     }
 
