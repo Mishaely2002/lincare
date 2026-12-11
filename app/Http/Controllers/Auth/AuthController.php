@@ -60,8 +60,15 @@ class AuthController extends Controller
 
         $guestCart = $request->session()->get(CartService::SESSION_KEY);
 
-        $user = User::create($data + ['is_active' => true]);
-        $user->assignRole(Access::CUSTOMER);
+        // Account + role together: a failure never leaves a half-created account behind
+        // (which would block signing up again with the same email). The customer role is
+        // created if a fresh server has not been seeded yet.
+        $user = \Illuminate\Support\Facades\DB::transaction(function () use ($data) {
+            $user = User::create($data + ['is_active' => true]);
+            $user->assignRole(\Spatie\Permission\Models\Role::findOrCreate(Access::CUSTOMER, 'web'));
+
+            return $user;
+        });
 
         // Thank-you email (queued; a mail outage never blocks registration).
         try {
@@ -70,8 +77,12 @@ class AuthController extends Controller
             report($e);
         }
 
-        // Customer Care: new customer (email + dashboard), once per account.
-        app(\App\Services\Notifications\NotificationCenter::class)->record('customer.registered', 'user:'.$user->id, subject: $user);
+        // Customer Care: new customer (email + dashboard), once per account. Never blocks sign-up.
+        try {
+            app(\App\Services\Notifications\NotificationCenter::class)->record('customer.registered', 'user:'.$user->id, subject: $user);
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         Auth::login($user);
         $request->session()->regenerate();

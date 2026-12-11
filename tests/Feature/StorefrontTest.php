@@ -52,6 +52,33 @@ class StorefrontTest extends TestCase
         $this->assertFalse($user->canAccessPanel(\Filament\Facades\Filament::getPanel('admin')));
     }
 
+    public function test_registration_works_on_a_server_whose_roles_were_never_seeded(): void
+    {
+        \Spatie\Permission\Models\Role::where('name', Access::CUSTOMER)->delete();
+        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $this->post(route('register'), [
+            'name' => 'Neema Ali', 'email' => 'neema@example.com', 'phone' => '0713 345 678',
+            'password' => 'password123', 'password_confirmation' => 'password123',
+        ])->assertRedirect(route('shop.home'));
+
+        $this->assertTrue(User::where('email', 'neema@example.com')->firstOrFail()->hasRole(Access::CUSTOMER));
+    }
+
+    public function test_a_notification_failure_never_blocks_registration(): void
+    {
+        $this->mock(\App\Services\Notifications\NotificationCenter::class)
+            ->shouldReceive('record')->andThrow(new \RuntimeException('notifications down'));
+
+        $this->post(route('register'), [
+            'name' => 'Juma Said', 'email' => 'juma@example.com', 'phone' => '0714 345 678',
+            'password' => 'password123', 'password_confirmation' => 'password123',
+        ])->assertRedirect(route('shop.home'));
+
+        $this->assertAuthenticated();
+        $this->assertDatabaseHas('users', ['email' => 'juma@example.com']);
+    }
+
     public function test_inactive_users_cannot_sign_in(): void
     {
         $user = $this->userWithRole(Access::CUSTOMER, ['password' => 'secret123', 'is_active' => false]);

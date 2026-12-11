@@ -1,5 +1,5 @@
 # LinCare background services for Windows/XAMPP (production-style, no console windows):
-#   Meilisearch (search engine), queue worker (search sync, imports, emails) and the scheduler.
+#   Meilisearch (search engine), queue worker (search sync, imports, emails), the scheduler and Reverb (live maps).
 # Safe to run any time: it only starts what is not already running, so it doubles as a watchdog.
 # Installed as the "LinCare Services" scheduled task (at logon + every 5 minutes).
 # Usage: powershell -ExecutionPolicy Bypass -File scripts\start-services.ps1
@@ -50,4 +50,10 @@ if (-not (Test-Running 'php.exe' '*artisan queue:work*')) {
 if (-not (Test-Running 'php.exe' '*artisan schedule:work*')) {
     Start-Process $php -WorkingDirectory $root -WindowStyle Hidden -ArgumentList 'artisan', 'schedule:work'
     Write-Log 'Scheduler started'
+}
+
+# 4. Reverb WebSocket server - instant delivery-map updates (maps fall back to polling if it is down).
+if ((Get-EnvValue 'BROADCAST_CONNECTION') -eq 'reverb' -and -not (Test-Running 'php.exe' '*artisan reverb:start*')) {
+    Start-Process $php -WorkingDirectory $root -WindowStyle Hidden -ArgumentList 'artisan', 'reverb:start'
+    Write-Log 'Reverb WebSocket server started'
 }
