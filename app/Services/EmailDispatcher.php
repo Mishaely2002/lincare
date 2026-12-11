@@ -56,7 +56,7 @@ class EmailDispatcher
     }
 
     /**
-     * @param  array{order_id?:?int, payment_id?:?int, reporting_date?:?string}  $refs
+     * @param  array{order_id?:?int, payment_id?:?int, reporting_date?:?string, notification_event_id?:?int}  $refs
      */
     public function queue(Mailable $mail, ?string $recipient, string $type, array $refs = [], ?string $dedupeKey = null, ?int $retryOf = null): ?EmailLog
     {
@@ -75,6 +75,7 @@ class EmailDispatcher
                 'recipient_email' => $to,
                 'order_id' => $refs['order_id'] ?? null,
                 'payment_id' => $refs['payment_id'] ?? null,
+                'notification_event_id' => $refs['notification_event_id'] ?? null,
                 'reporting_date' => $refs['reporting_date'] ?? null,
                 'status' => 'queued',
                 'dedupe_key' => $dedupeKey ? mb_substr($dedupeKey, 0, 191) : null,
@@ -118,6 +119,7 @@ class EmailDispatcher
         return $this->queue($mail, $log->recipient_email, $log->notification_type, [
             'order_id' => $log->order_id,
             'payment_id' => $log->payment_id,
+            'notification_event_id' => $log->notification_event_id,
             'reporting_date' => $log->reporting_date?->toDateString(),
         ], retryOf: $log->id);
     }

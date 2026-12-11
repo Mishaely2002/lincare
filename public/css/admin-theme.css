@@ -119,4 +119,5 @@
 .lc-period-btn { border-radius: .7rem !important; font-weight: 700; }
 
 /* Primary buttons in brand navy */
-.fi-btn.fi-color-primary:not(.fi-outlined) { background-color: var(--lc-navy); }
+.fi-btn.fi-color-primary:not(.fi-outlined) { background-color: var(--lc-navy); color: #fff; }
+.fi-btn.fi-color-primary:not(.fi-outlined) .fi-icon, .fi-btn.fi-color-primary:not(.fi-outlined) svg { color: #fff; }

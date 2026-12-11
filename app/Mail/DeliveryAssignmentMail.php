@@ -33,16 +33,23 @@ class DeliveryAssignmentMail extends Mailable implements ShouldQueue
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: ($this->kind === 'removed' ? 'Delivery Assignment Updated' : 'New Delivery Assignment').' – '.$this->order->order_number);
+        // Agreed subject for new assignments; the order reference is in the email body.
+        return new Envelope(subject: $this->kind === 'removed'
+            ? 'Delivery Assignment Updated – '.$this->order->order_number
+            : 'NEW DELIVERY ASSIGNED – LINCARE SUPERMARKET');
     }
 
     public function content(): Content
     {
-        $order = $this->order->fresh(['items']) ?? $this->order;
+        $order = $this->order->fresh(['items', 'locationConfirmation']) ?? $this->order;
 
         return new Content(view: 'emails.delivery-assignment', with: [
             'order' => $order,
             'riderName' => $this->rider->name,
+            'assignmentRef' => 'DA-'.$order->order_number.'-R'.$this->rider->id,
+            'location' => $order->locationConfirmation,
+            'tel' => \App\Support\Phone::tel($order->customer_phone),
+            'altTel' => \App\Support\Phone::tel($order->locationConfirmation?->alternative_contact_number),
             'kind' => $this->kind,
             'reassigned' => $this->kind === 'assigned' && $order->histories()->where('note', 'like', 'Reassigned from %')->exists(),
             'url' => route('rider.index'),

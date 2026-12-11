@@ -21,13 +21,14 @@ class EmailLog extends Model
         'rider_assigned' => 'Rider · new assignment',
         'rider_reassigned' => 'Rider · assignment updated',
         'daily_report' => 'Management · daily report',
+        'event' => 'Notification engine · event',
         'test' => 'Test email',
     ];
 
     public const STATUSES = ['queued' => 'Queued', 'sent' => 'Sent (SMTP accepted)', 'failed' => 'Failed'];
 
     protected $fillable = [
-        'notification_type', 'mailable', 'payload', 'recipient_email', 'order_id', 'payment_id', 'reporting_date',
+        'notification_type', 'mailable', 'payload', 'recipient_email', 'order_id', 'payment_id', 'notification_event_id', 'reporting_date',
         'subject', 'status', 'attempts', 'error_message', 'dedupe_key', 'retry_of_id', 'sent_at', 'failed_at',
     ];
 

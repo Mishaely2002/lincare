@@ -13,6 +13,7 @@ final class Access
     public const PRODUCT_MANAGER = 'product_manager';
     public const INVENTORY_MANAGER = 'inventory_manager';
     public const CUSTOMER_CARE = 'customer_care';
+    public const MARKET_BOSS = 'market_boss';
     public const RIDER = 'rider';
     public const CUSTOMER = 'customer';
 
@@ -22,6 +23,7 @@ final class Access
         self::PRODUCT_MANAGER,
         self::INVENTORY_MANAGER,
         self::CUSTOMER_CARE,
+        self::MARKET_BOSS,
     ];
 
     public const PERMISSIONS = [
@@ -50,6 +52,7 @@ final class Access
         'audit.view' => 'View audit logs',
         'settings.manage' => 'Manage store settings (delivery fees, support contacts)',
         'customers.view' => 'View customers and their saved addresses',
+        'reports.view' => 'Market Boss: completed sales, revenue, payment and delivery reports',
     ];
 
     /** @return array<string, list<string>> */
@@ -69,6 +72,10 @@ final class Access
             self::CUSTOMER_CARE => [
                 'orders.view', 'orders.care', 'payments.view', 'inquiries.manage', 'customers.view', 'products.view',
             ],
+            // Market Boss: business results — sales, payments, deliveries, daily reports.
+            self::MARKET_BOSS => [
+                'reports.view', 'orders.view', 'payments.view',
+            ],
             self::RIDER => [],      // rider rights are "own assigned orders only", enforced in RiderController
             self::CUSTOMER => [],
         ];
@@ -81,6 +88,7 @@ final class Access
             self::PRODUCT_MANAGER => 'Product Manager',
             self::INVENTORY_MANAGER => 'Inventory Manager',
             self::CUSTOMER_CARE => 'Customer Care',
+            self::MARKET_BOSS => 'Market Boss',
             self::RIDER => 'Rider',
             self::CUSTOMER => 'Customer',
         ];

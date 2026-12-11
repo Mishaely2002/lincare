@@ -1,0 +1,98 @@
+/* LinCare "Under Development" pages (resources/views/services/coming-soon.blade.php).
+   Uses the colour tokens from lincare-home.css. */
+
+.lc-cs {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    padding: 2.75rem 0 9rem;
+    text-align: center;
+    background:
+        radial-gradient(55% 45% at 50% 38%, #fff 0%, rgba(255,255,255,0) 70%),
+        radial-gradient(40% 35% at 12% 12%, rgba(255,255,255,.95), rgba(255,255,255,0) 70%),
+        radial-gradient(40% 35% at 88% 10%, rgba(255,255,255,.95), rgba(255,255,255,0) 70%),
+        linear-gradient(180deg, #CFE0FF 0%, #E6EEFF 38%, #F5F8FF 70%, #fff 100%);
+}
+.lc-cs__defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* ── Background ─────────────────────────────────────────── */
+.lc-cs__bg { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.lc-cs__bg-gear { position: absolute; width: clamp(9rem, 22vw, 17rem); height: auto; opacity: .45; animation: lc-cs-spin 40s linear infinite; }
+.lc-cs__bg-gear--left { top: -2.5rem; left: -4rem; }
+.lc-cs__bg-gear--right { top: -1.5rem; right: -3.5rem; width: clamp(7rem, 16vw, 13rem); animation-direction: reverse; }
+.lc-cs__waves { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: clamp(4.5rem, 10vw, 8rem); }
+
+.lc-cs__inner { position: relative; display: flex; flex-direction: column; align-items: center; }
+
+/* ── Brand ──────────────────────────────────────────────── */
+.lc-cs__brand { display: flex; align-items: center; justify-content: center; gap: 1.25rem; width: 100%; max-width: 46rem; }
+.lc-cs__rule { flex: 1; height: 2px; max-width: 9rem; background: linear-gradient(90deg, rgba(11,21,133,0), var(--lc-navy)); }
+.lc-cs__rule:last-child { background: linear-gradient(90deg, var(--lc-navy), rgba(11,21,133,0)); }
+.lc-cs__brand-mark { display: flex; align-items: center; gap: .7rem; text-align: left; }
+.lc-cs__brand-mark img { width: 4rem; height: 4rem; object-fit: contain; mix-blend-mode: multiply; }
+.lc-cs__brand-name { display: block; font-size: clamp(1.9rem, 4vw, 2.6rem); line-height: 1; font-weight: 800; letter-spacing: -.02em; color: var(--lc-navy); }
+.lc-cs__brand-name span { color: var(--lc-red); }
+.lc-cs__brand-tag { display: block; margin-top: .25rem; font-size: .85rem; font-weight: 700; color: var(--lc-deep); }
+
+/* ── Service chip ───────────────────────────────────────── */
+.lc-cs__service { display: inline-flex; align-items: center; gap: .6rem; margin-top: 1.6rem; padding: .45rem 1.1rem .45rem .45rem; border-radius: 999px; background: #fff; border: 1px solid rgba(11,21,133,.12); box-shadow: var(--lc-card-shadow); font-weight: 700; color: var(--lc-navy); }
+.lc-cs__service-icon { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 999px; background: var(--lc-navy); color: #fff; }
+.lc-cs__service-icon svg { width: 1.2rem; height: 1.2rem; }
+
+/* ── Gears + badge ──────────────────────────────────────── */
+.lc-cs__stage { position: relative; margin-top: 1rem; width: 100%; max-width: 60rem; }
+.lc-cs__gears { position: relative; height: clamp(7rem, 17vw, 12rem); margin-bottom: clamp(-3.2rem, -5vw, -1.6rem); }
+.lc-cs__gear { position: absolute; bottom: 0; height: auto; filter: drop-shadow(0 12px 14px rgba(8,8,90,.28)); }
+.lc-cs__gear--a { width: clamp(7.5rem, 18vw, 12.5rem); left: 50%; margin-left: clamp(-11.6rem, -28vw, -7rem); animation: lc-cs-spin 14s linear infinite; }
+.lc-cs__gear--b { width: clamp(6.2rem, 15vw, 10.5rem); left: 50%; margin-left: clamp(-3.6rem, -8.6vw, -2.2rem); bottom: .6rem; animation: lc-cs-spin 11.7s linear infinite reverse; }
+.lc-cs__gear--c { width: clamp(5rem, 12vw, 8.4rem); left: 50%; margin-left: clamp(3.4rem, 7.8vw, 6.4rem); animation: lc-cs-spin 9.4s linear infinite; }
+
+.lc-cs__badge { position: relative; z-index: 1; display: inline-flex; align-items: stretch; margin: 0; transform: skewX(-9deg); border-radius: 999px; box-shadow: 0 22px 40px -18px rgba(8,8,90,.65); font-size: clamp(2rem, 6.4vw, 4.4rem); font-weight: 800; font-style: italic; line-height: 1; letter-spacing: -.01em; text-transform: uppercase; color: #fff; }
+.lc-cs__badge > span:not(.sr-only) { display: block; padding: .32em .55em .3em; text-shadow: 0 3px 0 rgba(0,0,0,.18); }
+.lc-cs__badge-a { border-radius: 999px 0 0 999px; padding-left: .8em !important; background: linear-gradient(180deg, #2A4BFF 0%, #0B1585 100%); }
+.lc-cs__badge-b { border-radius: 0 999px 999px 0; padding-right: .8em !important; background: linear-gradient(180deg, #FF3B3B 0%, #C10606 100%); box-shadow: inset 4px 0 0 #fff; }
+
+/* ── Copy ───────────────────────────────────────────────── */
+.lc-cs__headline { position: relative; margin-top: 2.2rem; padding-bottom: .7rem; font-size: clamp(1.9rem, 5vw, 3.4rem); line-height: 1.1; font-weight: 800; font-style: italic; letter-spacing: -.02em; color: var(--lc-navy); }
+.lc-cs__headline span { color: var(--lc-red); }
+.lc-cs__headline::after { content: ""; position: absolute; left: 22%; right: 22%; bottom: 0; height: 4px; border-radius: 4px; background: linear-gradient(90deg, rgba(232,9,9,0), var(--lc-red) 30%, var(--lc-red) 70%, rgba(232,9,9,0)); }
+.lc-cs__lead { margin-top: 1.4rem; max-width: 42rem; font-size: clamp(1.05rem, 2.2vw, 1.3rem); line-height: 1.5; font-weight: 600; color: var(--lc-deep); }
+.lc-cs__blurb { margin-top: .6rem; max-width: 38rem; font-size: 1rem; line-height: 1.6; color: var(--lc-muted); }
+.lc-cs__stay { display: flex; align-items: center; justify-content: center; gap: 1.1rem; width: 100%; max-width: 44rem; margin-top: 1.3rem; font-size: clamp(1.35rem, 3vw, 1.75rem); font-weight: 800; font-style: italic; color: var(--lc-navy); }
+.lc-cs__stay span { flex: 1; height: 2px; background: var(--lc-navy); opacity: .7; }
+
+/* ── Actions ────────────────────────────────────────────── */
+.lc-cs__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1rem; margin-top: 2rem; }
+.lc-cs__home { display: inline-flex; align-items: center; gap: 1rem; padding: 1rem 1.8rem; border-radius: 999px; background: linear-gradient(180deg, #FF3030 0%, var(--lc-red) 55%, var(--lc-red-dark) 100%); color: #fff; font-size: 1.15rem; font-weight: 800; box-shadow: 0 16px 30px -14px rgba(232,9,9,.85), inset 0 1px 0 rgba(255,255,255,.35); transition: transform .15s, box-shadow .15s; }
+.lc-cs__home:hover { transform: translateY(-2px); box-shadow: 0 20px 34px -14px rgba(232,9,9,.9), inset 0 1px 0 rgba(255,255,255,.35); }
+.lc-cs__home:focus-visible { outline: 3px solid var(--lc-navy); outline-offset: 3px; }
+.lc-cs__home-icon { width: 1.5rem; height: 1.5rem; stroke-width: 2.2; }
+.lc-cs__home-label { white-space: nowrap; padding-left: 1rem; border-left: 2px solid rgba(255,255,255,.75); }
+.lc-cs__home-arrow { width: 1.4rem; height: 1.4rem; stroke-width: 2.2; transition: transform .15s; }
+.lc-cs__home:hover .lc-cs__home-arrow { transform: translateX(3px); }
+
+.lc-cs__contact { margin-top: 1.6rem; font-size: .95rem; color: var(--lc-muted); }
+.lc-cs__contact a { display: inline-flex; align-items: center; gap: .35rem; margin-left: .25rem; font-weight: 700; color: var(--lc-blue); }
+.lc-cs__contact a:hover { text-decoration: underline; }
+
+@keyframes lc-cs-spin { to { transform: rotate(360deg); } }
+
+/* ── Small phones ───────────────────────────────────────── */
+@media (max-width: 539px) {
+    .lc-cs { padding-top: 2rem; padding-bottom: 6.5rem; }
+    .lc-cs__brand { gap: .75rem; }
+    .lc-cs__brand-mark img { width: 3.2rem; height: 3.2rem; }
+    .lc-cs__badge { flex-direction: column; align-items: stretch; border-radius: 1.4rem; font-size: clamp(1.8rem, 10vw, 2.6rem); }
+    .lc-cs__badge-a { border-radius: 1.2rem 1.2rem 0 0; padding-left: .55em !important; }
+    .lc-cs__badge-b { border-radius: 0 0 1.2rem 1.2rem; padding-right: .55em !important; box-shadow: inset 0 4px 0 #fff; }
+    .lc-cs__headline::after { left: 10%; right: 10%; }
+    .lc-cs__actions { flex-direction: column; align-items: stretch; width: 100%; max-width: 22rem; }
+    .lc-cs__home { justify-content: center; gap: .75rem; padding: .95rem 1.25rem; font-size: 1.05rem; }
+    .lc-cs__home-label { padding-left: .75rem; }
+    .lc-cs__actions .lc-pill { white-space: normal; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lc-cs__gear, .lc-cs__bg-gear { animation: none; }
+    .lc-cs__home, .lc-cs__home-arrow { transition: none; }
+}

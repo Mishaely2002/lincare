@@ -9,6 +9,8 @@ use App\Models\EmailLog;
 use App\Models\Setting;
 use App\Services\AuditLogger;
 use App\Services\EmailDispatcher;
+use App\Services\Notifications\NotificationCatalog;
+use App\Services\Notifications\NotificationCenter;
 use App\Services\OrderNotifier;
 use App\Services\Reports\DailyReportSender;
 use BackedEnum;
@@ -21,6 +23,7 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\EmbeddedSchema;
+use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -38,9 +41,9 @@ class EmailNotifications extends Page
 
     protected static string|UnitEnum|null $navigationGroup = 'Administration';
 
-    protected static ?string $navigationLabel = 'Email notifications';
+    protected static ?string $navigationLabel = 'Notifications';
 
-    protected static ?string $title = 'Email notifications';
+    protected static ?string $title = 'Notifications (email + dashboard)';
 
     protected static ?int $navigationSort = 6;
 
@@ -48,7 +51,7 @@ class EmailNotifications extends Page
 
     private static function keys(): array
     {
-        return array_merge(['management_report_emails', 'staff_alert_email', 'notify_include_care_accounts'], array_keys(EmailDispatcher::TOGGLES));
+        return array_merge(['management_report_emails', 'staff_alert_email', 'market_boss_email', 'notify_include_care_accounts'], array_keys(EmailDispatcher::TOGGLES), NotificationCatalog::settingKeys());
     }
 
     public static function canAccess(): bool
@@ -60,7 +63,13 @@ class EmailNotifications extends Page
     {
         abort_unless(static::canAccess(), 403);
         $all = Setting::allValues();
-        $state = ['management_report_emails' => $all['management_report_emails'] ?? null, 'staff_alert_email' => $all['staff_alert_email'] ?? null];
+        $state = ['management_report_emails' => $all['management_report_emails'] ?? null, 'staff_alert_email' => $all['staff_alert_email'] ?? null, 'market_boss_email' => $all['market_boss_email'] ?? null];
+        foreach (NotificationCatalog::EVENTS as $type => $def) {
+            foreach (['mail', 'database'] as $channel) {
+                $key = NotificationCatalog::settingKey($type, $channel);
+                $state[$key] = isset($all[$key]) ? filter_var($all[$key], FILTER_VALIDATE_BOOL) : $def[$channel];
+            }
+        }
         foreach (array_merge(['notify_include_care_accounts'], array_keys(EmailDispatcher::TOGGLES)) as $toggle) {
             $state[$toggle] = EmailDispatcher::enabled($toggle);
         }
@@ -94,8 +103,21 @@ class EmailNotifications extends Page
                     ->helperText('Also receive Customer Care / staff alerts (e.g. a shared operations inbox). Same setting as in Store settings.')
                     ->rule(self::emailListRule()),
             ]),
-            Section::make('Notifications')->description('Switch individual email types on or off. Riders always receive emails at the address on their own account; customers at their order email.')
-                ->columns(2)->schema($toggles),
+            Section::make('Market Boss')->schema([
+                TextInput::make('market_boss_email')->label('Market Boss email(s)')->maxLength(500)
+                    ->helperText('Receive completed sales, payment confirmations, delivery completions and financial alerts — in addition to active accounts with the Market Boss role.')
+                    ->rule(self::emailListRule()),
+            ]),
+            Section::make('Notification channels per event')
+                ->description('Every event is sent by the same engine on two channels: email and the dashboard bell (unread count, history). Switch each channel on or off. Customer telephone numbers in Customer Care and rider notifications are click-to-call links.')
+                ->collapsible()->columns(2)
+                ->schema(collect(NotificationCatalog::EVENTS)->map(fn ($def, $type) => Fieldset::make($def['label'])
+                    ->columns(2)->schema([
+                        Toggle::make(NotificationCatalog::settingKey($type, 'mail'))->label('Email'),
+                        Toggle::make(NotificationCatalog::settingKey($type, 'database'))->label('Dashboard'),
+                    ]))->values()->all()),
+            Section::make('Email switches (older settings, still applied)')->description('Switch individual email types on or off. Riders always receive emails at the address on their own account; customers at their order email.')
+                ->collapsible()->collapsed()->columns(2)->schema($toggles),
         ]);
     }
 
@@ -115,6 +137,8 @@ class EmailNotifications extends Page
                     ->state(fn () => ($l = EmailLog::latest('id')->first()) ? $l->typeLabel().' → '.$l->recipient_email.' ('.$l->created_at->diffForHumans().')' : 'No emails yet'),
                 TextEntry::make('care')->label('Customer Care recipients right now')->columnSpanFull()
                     ->state(fn () => implode(', ', OrderNotifier::staffRecipients()) ?: 'None — add Customer Care staff or an extra alert email'),
+                TextEntry::make('boss')->label('Market Boss recipients right now')->columnSpanFull()
+                    ->state(fn () => implode(', ', app(NotificationCenter::class)->marketBossEmails()) ?: 'None — add a Market Boss account or email below'),
                 TextEntry::make('management')->label('Daily report recipients right now')->columnSpanFull()
                     ->state(fn () => implode(', ', DailyReportSender::recipients()) ?: 'None configured'),
                 TextEntry::make('smtp')->label('Mail transport')->columnSpanFull()
@@ -152,7 +176,7 @@ class EmailNotifications extends Page
         $data = $this->form->getState();
         $before = collect(Setting::allValues())->only(self::keys())->all();
         $clean = collect($data)->only(self::keys())->map(function ($v, $k) {
-            if (in_array($k, ['management_report_emails', 'staff_alert_email'], true)) {
+            if (in_array($k, ['management_report_emails', 'staff_alert_email', 'market_boss_email'], true)) {
                 return implode(', ', EmailDispatcher::parseList((string) $v)) ?: null;
             }
 

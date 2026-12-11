@@ -71,18 +71,102 @@ class OrderResource extends Resource
                 TextEntry::make('confirmer.name')->label('Confirmed by')->placeholder('—')
                     ->belowContent(fn (Order $r) => $r->confirmed_at?->format('d M Y H:i')),
                 TextEntry::make('rider.user.name')->label('Rider')->placeholder('Not assigned')
-                    ->belowContent(fn (Order $r) => $r->rider?->phone),
+                    ->belowContent(fn (Order $r) => ($tel = \App\Support\Phone::tel($r->rider?->phone))
+                        ? new \Illuminate\Support\HtmlString('<a href="'.e($tel).'" style="color:#0B2FC9;font-weight:600">'.e($r->rider->phone).'</a>')
+                        : $r->rider?->phone),
                 TextEntry::make('stock_state')->label('Stock')->formatStateUsing(fn ($state) => ucfirst($state)),
             ]),
             Section::make('Customer & delivery')->columnSpan(1)->schema([
                 TextEntry::make('customer_name')->label('Name'),
                 TextEntry::make('customer_phone')->label('Phone')
-                    ->url(fn (Order $r) => \App\Support\Contact::tel($r->customer_phone)),
+                    ->url(fn (Order $r) => \App\Support\Contact::tel($r->customer_phone))
+                    ->icon('heroicon-o-phone')->color('primary')->weight('bold'),
                 TextEntry::make('customer_email')->label('Email')->copyable(),
                 TextEntry::make('address')->label('Address')
                     ->state(fn (Order $r) => implode("\n", $r->addressLines()))->extraAttributes(['class' => 'whitespace-pre-line']),
                 TextEntry::make('delivery_instructions')->label('Instructions')->placeholder('—'),
             ]),
+            Section::make('Delivery location')->columnSpan(1)
+                ->visible(fn () => auth()->user()->can('orders.care') || auth()->user()->can('orders.manage') || auth()->user()->can('orders.fulfil'))
+                ->schema([
+                    TextEntry::make('location_status')->label('Status')->badge()
+                        ->state(fn (Order $r) => $r->locationStatus())
+                        ->formatStateUsing(fn ($state) => \App\Models\DeliveryLocationConfirmation::STATUSES[$state] ?? $state)
+                        ->color(fn ($state) => \App\Models\DeliveryLocationConfirmation::badgeColor($state)),
+                    TextEntry::make('locationConfirmation.confirmed_address')->label('Confirmed address')->placeholder('—'),
+                    TextEntry::make('location_area')->label('District / ward')->placeholder('—')
+                        ->state(fn (Order $r) => $r->locationConfirmation ? trim($r->locationConfirmation->ward.', '.$r->locationConfirmation->district, ', ') : null),
+                    TextEntry::make('locationConfirmation.landmark')->label('Landmark')->placeholder('—'),
+                    TextEntry::make('locationConfirmation.additional_directions')->label('Directions')->placeholder('—')->extraAttributes(['class' => 'whitespace-pre-line']),
+                    TextEntry::make('locationConfirmation.alternative_contact_number')->label('Alternative phone')->placeholder('—')
+                        ->url(fn (Order $r) => \App\Support\Phone::tel($r->locationConfirmation?->alternative_contact_number))
+                        ->icon(fn ($state) => filled($state) ? 'heroicon-o-phone' : null)->color('primary'),
+                    TextEntry::make('locationConfirmation.contact_notes')->label('Contact notes')->placeholder('—'),
+                    TextEntry::make('locationConfirmation.confirmer.name')->label('Recorded by')->placeholder('—')
+                        ->belowContent(fn (Order $r) => $r->locationConfirmation?->confirmed_at?->format('d M Y H:i')),
+                    TextEntry::make('rider_status')->label('Rider progress')->placeholder('—')
+                        ->formatStateUsing(fn ($state) => Order::RIDER_STATUSES[$state] ?? $state),
+                ]),
+            Section::make('GPS delivery location')->columnSpan(2)->collapsible()->icon(Heroicon::OutlinedMapPin)
+                ->visible(fn () => auth()->user()->can('orders.care') || auth()->user()->can('orders.manage'))
+                ->description('Location shared by the customer (with their permission). Check it on the map and call the customer if anything is unclear, then approve or reject it (Location → Verify GPS location). A live position appears while the customer shares it.')
+                ->schema([
+                    \Filament\Infolists\Components\ViewEntry::make('gps_map')->hiddenLabel()->view('filament.orders.gps-map'),
+                    Grid::make(['default' => 1, 'md' => 4])->schema([
+                        TextEntry::make('currentGpsLocation.verification_status')->label('Verification')->badge()->placeholder('Not shared')
+                            ->formatStateUsing(fn ($state) => \App\Models\DeliveryGpsLocation::STATUSES[$state] ?? $state)
+                            ->color(fn ($state) => \App\Models\DeliveryGpsLocation::badgeColor($state)),
+                        TextEntry::make('currentGpsLocation.accuracy_m')->label('Accuracy')->placeholder('—')
+                            ->formatStateUsing(fn ($state) => '± '.number_format((float) $state).' m'),
+                        TextEntry::make('currentGpsLocation.created_at')->label('Shared')->placeholder('—')->dateTime('d M Y H:i')
+                            ->belowContent(fn (Order $r) => \App\Models\DeliveryGpsLocation::SOURCES[$r->currentGpsLocation?->source] ?? null),
+                        TextEntry::make('currentGpsLocation.landmark')->label('Customer landmark / directions')->placeholder('—')
+                            ->belowContent(fn (Order $r) => $r->currentGpsLocation?->directions),
+                    ]),
+                ]),
+            Section::make('Location verification & access history')->columnSpan(2)->collapsible()->collapsed()
+                ->visible(fn (Order $r) => (auth()->user()->can('orders.care') || auth()->user()->can('orders.manage'))
+                    && ($r->gpsLocations()->exists() || $r->locationAccessLogs()->exists()))
+                ->schema([
+                    RepeatableEntry::make('gpsLocations')->label('Locations shared')->placeholder('None')->contained(false)->table([
+                        \Filament\Infolists\Components\RepeatableEntry\TableColumn::make('When'),
+                        \Filament\Infolists\Components\RepeatableEntry\TableColumn::make('Source'),
+                        \Filament\Infolists\Components\RepeatableEntry\TableColumn::make('Accuracy'),
+                        \Filament\Infolists\Components\RepeatableEntry\TableColumn::make('Status'),
+                    ])->schema([
+                        TextEntry::make('created_at')->dateTime('d M H:i'),
+                        TextEntry::make('source')->formatStateUsing(fn ($state) => \App\Models\DeliveryGpsLocation::SOURCES[$state] ?? $state),
+                        TextEntry::make('accuracy_m')->placeholder('—')->formatStateUsing(fn ($state) => '± '.number_format((float) $state).' m'),
+                        TextEntry::make('verification_status')->badge()
+                            ->formatStateUsing(fn ($state) => \App\Models\DeliveryGpsLocation::STATUSES[$state] ?? $state)
+                            ->color(fn ($state) => \App\Models\DeliveryGpsLocation::badgeColor($state)),
+                    ]),
+                    RepeatableEntry::make('locationVerifications')->label('Verification decisions')->placeholder('No decisions yet')->contained(false)->table([
+                        \Filament\Infolists\Components\RepeatableEntry\TableColumn::make('When'),
+                        \Filament\Infolists\Components\RepeatableEntry\TableColumn::make('Decision'),
+                        \Filament\Infolists\Components\RepeatableEntry\TableColumn::make('Notes'),
+                        \Filament\Infolists\Components\RepeatableEntry\TableColumn::make('By'),
+                    ])->schema([
+                        TextEntry::make('created_at')->dateTime('d M H:i'),
+                        TextEntry::make('decision')->badge()->color(fn ($state) => $state === 'approved' ? 'success' : 'danger')
+                            ->formatStateUsing(fn ($state) => \App\Models\DeliveryLocationVerification::DECISIONS[$state] ?? $state),
+                        TextEntry::make('notes')->placeholder('—'),
+                        TextEntry::make('verifier.name')->placeholder('—'),
+                    ]),
+                    RepeatableEntry::make('recentLocationAccess')->label('Who viewed or changed the location (latest 15)')->placeholder('Nobody yet')->contained(false)
+                        ->state(fn (Order $r) => $r->locationAccessLogs()->with('user')->limit(15)->get())
+                        ->table([
+                            \Filament\Infolists\Components\RepeatableEntry\TableColumn::make('When'),
+                            \Filament\Infolists\Components\RepeatableEntry\TableColumn::make('Who'),
+                            \Filament\Infolists\Components\RepeatableEntry\TableColumn::make('Role'),
+                            \Filament\Infolists\Components\RepeatableEntry\TableColumn::make('Action'),
+                        ])->schema([
+                            TextEntry::make('created_at')->dateTime('d M H:i'),
+                            TextEntry::make('user.name')->placeholder('—'),
+                            TextEntry::make('role')->placeholder('—')->formatStateUsing(fn ($state) => \App\Support\Access::roleLabels()[$state] ?? $state),
+                            TextEntry::make('action')->formatStateUsing(fn ($state) => \App\Models\LocationAccessLog::ACTIONS[$state] ?? $state),
+                        ]),
+                ]),
             Section::make('Items')->columnSpan(2)->schema([
                 RepeatableEntry::make('items')->hiddenLabel()->contained(false)->table([
                     \Filament\Infolists\Components\RepeatableEntry\TableColumn::make('Product'),
@@ -107,6 +191,24 @@ class OrderResource extends Resource
                         ->belowContent(fn ($record) => (CustomerCareNote::TYPES[$record->type] ?? $record->type).' · '.($record->user?->name ?? 'System').' · '.$record->created_at?->format('d M H:i')),
                 ]),
             ]),
+            Section::make('Delivery communication history')->columnSpan(2)->collapsible()
+                ->visible(fn (Order $r) => $r->communications()->exists() && (auth()->user()->can('orders.care') || auth()->user()->can('orders.manage')))
+                ->schema([
+                    RepeatableEntry::make('communications')->hiddenLabel()->contained(false)->table([
+                        \Filament\Infolists\Components\RepeatableEntry\TableColumn::make('When'),
+                        \Filament\Infolists\Components\RepeatableEntry\TableColumn::make('Type'),
+                        \Filament\Infolists\Components\RepeatableEntry\TableColumn::make('Outcome'),
+                        \Filament\Infolists\Components\RepeatableEntry\TableColumn::make('Notes'),
+                        \Filament\Infolists\Components\RepeatableEntry\TableColumn::make('By'),
+                    ])->schema([
+                        TextEntry::make('created_at')->dateTime('d M H:i'),
+                        TextEntry::make('communication_type')->formatStateUsing(fn ($state, $record) => $record->typeLabel()),
+                        TextEntry::make('communication_status')->badge()->formatStateUsing(fn ($state, $record) => $record->outcomeLabel())
+                            ->color(fn ($state) => in_array($state, ['unreachable', 'location_unclear', 'address_changed', 'delivery_failed', 'needs_correction'], true) ? 'danger' : 'gray'),
+                        TextEntry::make('notes')->placeholder('—')->extraAttributes(['class' => 'whitespace-pre-line']),
+                        TextEntry::make('author.name')->placeholder('System'),
+                    ]),
+                ]),
             Section::make('Payments (ClickPesa)')->columnSpan(2)->collapsible()
                 ->visible(fn () => auth()->user()->can('payments.view'))->schema([
                     RepeatableEntry::make('payments')->hiddenLabel()->placeholder('No payment attempts')->contained(false)->table([
@@ -173,6 +275,12 @@ class OrderResource extends Resource
             ->filters([
                 SelectFilter::make('status')->options(Order::STATUSES)->multiple(),
                 SelectFilter::make('payment_status')->label('Payment')->options(Order::PAYMENT_STATUSES),
+                SelectFilter::make('location')->label('Delivery location')->options(\App\Models\DeliveryLocationConfirmation::STATUSES)
+                    ->query(fn (Builder $query, array $data) => filled($data['value'] ?? null)
+                        ? ($data['value'] === 'awaiting'
+                            ? $query->where(fn (Builder $q) => $q->whereDoesntHave('locationConfirmation')->orWhereHas('locationConfirmation', fn (Builder $l) => $l->where('location_confirmation_status', 'awaiting')))
+                            : $query->whereHas('locationConfirmation', fn (Builder $l) => $l->where('location_confirmation_status', $data['value'])))
+                        : $query),
                 SelectFilter::make('rider_id')->label('Rider')->options(fn () => \App\Models\Rider::with('user')->get()->mapWithKeys(fn ($r) => [$r->id => $r->name])->all()),
                 SelectFilter::make('district')->options(fn () => Order::query()->whereNotNull('district')->distinct()->orderBy('district')->pluck('district', 'district')->all()),
                 Filter::make('flagged')->label('Flagged only')->query(fn (Builder $query) => $query->whereNotNull('flagged_at')),

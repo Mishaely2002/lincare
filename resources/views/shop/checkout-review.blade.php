@@ -32,7 +32,8 @@
                     <div class="sm:col-span-2"><dt class="text-xs font-bold uppercase tracking-wider text-muted">Email</dt><dd class="text-deep break-all">{{ $draft['customer_email'] }}</dd></div>
                     <div class="sm:col-span-2"><dt class="text-xs font-bold uppercase tracking-wider text-muted">Address</dt>
                         <dd class="text-deep">{{ collect([$draft['house_number'] ?? null, $draft['street']])->filter()->implode(', ') }}<br>{{ $area->ward }}, {{ $area->district }}, {{ $area->region }}
-                            @if (! empty($draft['landmark']))<br><span class="text-muted">Landmark:</span> {{ $draft['landmark'] }}@endif</dd></div>
+                            @if (! empty($draft['landmark']))<br><span class="text-muted">Landmark:</span> {{ $draft['landmark'] }}@endif
+                            @if (! empty($draft['gps_latitude']))<br><span class="font-semibold text-[#0F7A3D]">GPS location shared{{ ! empty($draft['gps_accuracy']) ? ' (about '.number_format((float) $draft['gps_accuracy']).' m)' : '' }}</span>@endif</dd></div>
                     @if (! empty($draft['delivery_instructions']))
                         <div class="sm:col-span-2"><dt class="text-xs font-bold uppercase tracking-wider text-muted">Instructions</dt><dd class="text-deep">{{ $draft['delivery_instructions'] }}</dd></div>
                     @endif

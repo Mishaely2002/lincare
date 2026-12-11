@@ -25,6 +25,11 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Hosted on HTTPS: every generated link/asset uses https:// (no mixed-content warnings).
+        if (config('app.force_https')) {
+            \Illuminate\Support\Facades\URL::forceScheme('https');
+        }
+
         Product::observe(ProductObserver::class);
         Category::observe(CategoryObserver::class);
 
@@ -37,6 +42,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('search', fn (Request $r) => Limit::perMinute(90)->by($r->ip()));
         RateLimiter::for('forms', fn (Request $r) => Limit::perMinute(6)->by($r->ip()));
         RateLimiter::for('cart', fn (Request $r) => Limit::perMinute(60)->by($r->user()?->id ?: $r->ip()));
+        // GPS: sharing a pin / starting live sharing, live points (one every ~1.5 s at most), map feeds.
+        RateLimiter::for('gps', fn (Request $r) => Limit::perMinute(12)->by($r->user()?->id ?: $r->ip()));
+        RateLimiter::for('gps-live', fn (Request $r) => Limit::perMinute(40)->by($r->user()?->id ?: $r->ip()));
+        RateLimiter::for('gps-feed', fn (Request $r) => Limit::perMinute(30)->by($r->user()?->id ?: $r->ip()));
         RateLimiter::for('checkout', fn (Request $r) => Limit::perMinute(10)->by($r->user()?->id ?: $r->ip()));
 
         // Shared data for the storefront layout.

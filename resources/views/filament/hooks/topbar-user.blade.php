@@ -18,8 +18,8 @@
 @if ($user)
     <div style="display:flex;align-items:center;gap:.5rem">
         @if ($alertUrl)
-            <a href="{{ $alertUrl }}" class="lc-topbar-bell" title="{{ $alerts }} item(s) need attention: orders to confirm, flagged orders and low stock">
-                <x-filament::icon icon="heroicon-o-bell" />
+            <a href="{{ $alertUrl }}" class="lc-topbar-bell" title="Needs attention: {{ $alerts }} item(s) (orders to confirm, flagged orders and low stock)" aria-label="Needs attention: {{ $alerts }} item(s)">
+                <x-filament::icon icon="heroicon-o-exclamation-triangle" />
                 @if ($alerts)<span>{{ $alerts > 99 ? '99+' : $alerts }}</span>@endif
             </a>
         @endif

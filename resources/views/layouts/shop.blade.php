@@ -5,7 +5,11 @@
     $navItem = 'inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-[15px] font-semibold text-white/90 transition hover:bg-white/10 hover:text-white';
     $navActive = 'bg-white/15 text-white ring-1 ring-white/20';
     $authUser = auth()->user();
+    $unreadNotifications = $authUser ? $authUser->unreadNotifications()->count() : 0;
 @endphp
+@push('head')
+    <link rel="stylesheet" href="{{ asset('css/lincare-notifications.css') }}?v={{ @filemtime(public_path('css/lincare-notifications.css')) }}">
+@endpush
 <header class="sticky top-0 z-40 bg-white shadow-[0_6px_20px_-14px_rgb(8_8_90/0.45)]">
     {{-- Logo · search · icons --}}
     <div class="container-site lc-shop-top flex items-center gap-3 py-3 sm:gap-6">
@@ -27,6 +31,12 @@
         <nav class="ml-auto flex shrink-0 items-center gap-1 sm:ml-0 sm:gap-2" aria-label="Account">
             @auth
                 <a href="{{ route('account.wishlist') }}" class="hidden size-11 items-center justify-center rounded-full text-deep hover:bg-brand-50 hover:text-brand sm:flex" aria-label="Wishlist"><x-lc-icon name="heart" class="size-6" /></a>
+            @endauth
+            @auth
+                <a href="{{ route('notifications.index') }}" class="relative flex size-11 items-center justify-center rounded-full text-deep hover:bg-brand-50 hover:text-brand" aria-label="Notifications, {{ $unreadNotifications }} unread">
+                    <x-lc-icon name="bell" class="size-6" />
+                    @if ($unreadNotifications)<span class="absolute right-0 top-0 flex min-w-5 items-center justify-center rounded-full bg-red px-1 text-[11px] font-bold leading-5 text-white ring-2 ring-white">{{ $unreadNotifications > 99 ? '99+' : $unreadNotifications }}</span>@endif
+                </a>
             @endauth
             <a href="{{ route('cart.show') }}" class="relative flex size-11 items-center justify-center rounded-full text-brand hover:bg-brand-50" aria-label="Cart, {{ $cartCount }} item(s)">
                 <x-lc-icon name="cart" class="size-7" />
@@ -72,6 +82,7 @@
                     @auth
                         <p class="truncate px-3 py-2 text-xs font-medium text-muted">Signed in as {{ $authUser->email }}</p>
                         <a href="{{ route('account.dashboard') }}" class="block rounded-lg px-3 py-2 hover:bg-brand-50 hover:text-brand">Dashboard</a>
+                        <a href="{{ route('notifications.index') }}" class="block rounded-lg px-3 py-2 hover:bg-brand-50 hover:text-brand">Notifications @if ($unreadNotifications)({{ $unreadNotifications }})@endif</a>
                         <a href="{{ route('account.orders.index') }}" class="block rounded-lg px-3 py-2 hover:bg-brand-50 hover:text-brand">My orders</a>
                         <a href="{{ route('account.wishlist') }}" class="block rounded-lg px-3 py-2 hover:bg-brand-50 hover:text-brand">Wishlist</a>
                         <a href="{{ route('account.addresses') }}" class="block rounded-lg px-3 py-2 hover:bg-brand-50 hover:text-brand">Addresses</a>

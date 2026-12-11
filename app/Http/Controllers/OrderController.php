@@ -25,7 +25,7 @@ class OrderController extends Controller
         $this->authorizeOwner($request, $order);
 
         return view('account.orders.show', [
-            'order' => $order->load(['items.product.images', 'items.product.unit', 'histories', 'payments', 'refunds', 'rider.user']),
+            'order' => $order->load(['items.product.images', 'items.product.unit', 'histories', 'payments', 'refunds', 'rider.user', 'currentGpsLocation.verifications', 'liveSharingSession']),
         ]);
     }
 

@@ -10,6 +10,7 @@
         "filament/filament": "^5.12",
         "http-interop/http-factory-guzzle": "^1.2",
         "laravel/framework": "^12.0",
+        "laravel/reverb": "^1.6",
         "laravel/scout": "^11.11",
         "laravel/tinker": "^2.10.1",
         "meilisearch/meilisearch-php": "^1.17",

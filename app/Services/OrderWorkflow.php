@@ -81,6 +81,10 @@ class OrderWorkflow
             if ($to === 'out_for_delivery' && ! $locked->rider_id) {
                 throw new DomainException('Assign a rider before dispatching the order.');
             }
+            // Business rule: no dispatch until Customer Care has confirmed the delivery location.
+            if ($to === 'ready_for_dispatch' && $from === 'processing') {
+                $this->ensureLocationConfirmed($locked, 'mark it ready for dispatch');
+            }
             if ($to === 'confirmed' && $locked->flagged_at) {
                 throw new DomainException('Resolve the flagged issue before confirming this order.');
             }
@@ -93,16 +97,16 @@ class OrderWorkflow
                     $updates += ['confirmed_at' => $now, 'confirmed_by' => $by?->id];
                     break;
                 case 'out_for_delivery':
-                    $updates += ['dispatched_at' => $now, 'delivery_otp' => (string) random_int(100000, 999999)];
+                    $updates += ['dispatched_at' => $now, 'delivery_otp' => (string) random_int(100000, 999999), 'rider_status' => 'out_for_delivery'];
                     $this->deductStock($locked);
                     break;
                 case 'ready_for_dispatch':
                     if ($from === 'out_for_delivery') {
-                        $updates += ['dispatched_at' => null, 'delivery_otp' => null];
+                        $updates += ['dispatched_at' => null, 'delivery_otp' => null, 'rider_status' => 'failed'];
                     }
                     break;
                 case 'delivered':
-                    $updates += ['delivered_at' => $now, 'delivery_note' => $context['note'] ?? $note];
+                    $updates += ['delivered_at' => $now, 'delivery_note' => $context['note'] ?? $note, 'rider_status' => 'delivered'];
                     break;
                 case 'completed':
                     $updates += ['completed_at' => $now];
@@ -132,6 +136,13 @@ class OrderWorkflow
         }
         if ($event = self::STAFF_EVENTS[$to] ?? null) {
             $this->notifier->staff($order, $event);
+        }
+        if (in_array($to, ['delivered', 'completed'], true)) {
+            $this->notifier->business($order, 'order.'.$to);       // Market Boss: delivery report / completed sale
+        }
+        // Customer live location sharing always stops when the delivery is finished or cancelled.
+        if (in_array($to, GpsLocationService::FINAL, true)) {
+            app(GpsLocationService::class)->endSessionsFor($order, 'order '.$to);
         }
 
         return $order;
@@ -172,13 +183,21 @@ class OrderWorkflow
         if (! $rider->is_active || ! $rider->user?->is_active) {
             throw new DomainException('This rider is not active.');
         }
+        $this->ensureLocationConfirmed($order, 'assign a rider');
 
         $previous = $order->rider;
-        $order->forceFill(['rider_id' => $rider->id, 'assigned_at' => now()])->save();
+        $order->forceFill(['rider_id' => $rider->id, 'assigned_at' => now()] + ($previous?->id === $rider->id ? [] : ['rider_status' => 'assigned']))->save();
         $this->history($order, $order->status, $order->status,
             ($previous && $previous->id !== $rider->id ? 'Reassigned from '.$previous->name.' to ' : 'Rider assigned: ').$rider->name, $by);
         AuditLogger::log('order.rider_assigned', $order, ['rider_id' => $previous?->id], ['rider_id' => $rider->id]);
         $this->notifier->riderAssigned($order->setRelation('rider', $rider), $rider, $previous);
+    }
+
+    private function ensureLocationConfirmed(Order $order, string $action): void
+    {
+        if (DeliveryCoordinator::confirmationRequired() && ! $order->locationConfirmed()) {
+            throw new DomainException("Confirm the customer's delivery location with the customer before you {$action}.");
+        }
     }
 
     public function flag(Order $order, string $reason, ?User $by = null, bool $escalate = false): void

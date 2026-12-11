@@ -59,6 +59,8 @@ class Dashboard extends BaseDashboard
     public function getWidgets(): array
     {
         return [
+            \App\Filament\Widgets\MarketBossOverview::class,
+            \App\Filament\Widgets\CustomerCareDesk::class,
             DashboardKpis::class,
             SalesAnalyticsChart::class,
             TopCategoriesChart::class,

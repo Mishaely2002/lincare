@@ -34,6 +34,18 @@ class Order extends Model
 
     public const PAYMENT_STATUSES = Payment::STATUSES;
 
+    /** Rider-side delivery progress (orders.rider_status). */
+    public const RIDER_STATUSES = [
+        'assigned' => 'Assigned',
+        'contact_pending' => 'Customer Contact Pending',
+        'contacted' => 'Customer Contacted',
+        'location_confirmed' => 'Location Confirmed',
+        'out_for_delivery' => 'Out for Delivery',
+        'delivered' => 'Delivered',
+        'failed' => 'Failed Delivery',
+        'returned' => 'Returned to Store',
+    ];
+
     /** The happy path, in order — used for the customer timeline. */
     public const FLOW = [
         'pending_payment', 'awaiting_customer_care_confirmation', 'confirmed', 'processing',
@@ -141,6 +153,64 @@ class Order extends Model
     public function careNotes(): HasMany
     {
         return $this->hasMany(CustomerCareNote::class)->orderByDesc('id');
+    }
+
+    public function locationConfirmation(): HasOne
+    {
+        return $this->hasOne(DeliveryLocationConfirmation::class);
+    }
+
+    public function communications(): HasMany
+    {
+        return $this->hasMany(DeliveryCommunication::class)->latest('id');
+    }
+
+    /** Every GPS pin shared for this order, newest first. */
+    public function gpsLocations(): HasMany
+    {
+        return $this->hasMany(DeliveryGpsLocation::class)->latest('id');
+    }
+
+    /** The pin in use (newest submission). */
+    public function currentGpsLocation(): HasOne
+    {
+        return $this->hasOne(DeliveryGpsLocation::class)->where('is_current', true)->latest('id');
+    }
+
+    public function locationVerifications(): HasMany
+    {
+        return $this->hasMany(DeliveryLocationVerification::class)->latest('id');
+    }
+
+    public function sharingSessions(): HasMany
+    {
+        return $this->hasMany(LocationSharingSession::class)->latest('id');
+    }
+
+    public function liveSharingSession(): HasOne
+    {
+        return $this->hasOne(LocationSharingSession::class)->where('status', 'active')->where('expires_at', '>', now())->latest('id');
+    }
+
+    public function locationAccessLogs(): HasMany
+    {
+        return $this->hasMany(LocationAccessLog::class)->latest('id');
+    }
+
+    /** Location status, "awaiting" when no confirmation has been recorded yet. */
+    public function locationStatus(): string
+    {
+        return $this->locationConfirmation?->location_confirmation_status ?? 'awaiting';
+    }
+
+    public function locationConfirmed(): bool
+    {
+        return $this->locationStatus() === 'location_confirmed';
+    }
+
+    public function riderStatusLabel(): ?string
+    {
+        return $this->rider_status ? (self::RIDER_STATUSES[$this->rider_status] ?? $this->rider_status) : null;
     }
 
     public function refunds(): HasMany

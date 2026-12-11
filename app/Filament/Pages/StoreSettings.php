@@ -8,6 +8,7 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
@@ -36,7 +37,7 @@ class StoreSettings extends Page
     private const KEYS = [
         'free_delivery_threshold', 'default_delivery_fee', 'payment_window_minutes',
         'support_phone', 'support_whatsapp', 'support_email', 'staff_alert_email',
-        'delivery_hours', 'delivery_instructions',
+        'delivery_hours', 'delivery_instructions', 'market_boss_email', 'require_location_confirmation',
     ];
 
     public static function canAccess(): bool
@@ -47,7 +48,8 @@ class StoreSettings extends Page
     public function mount(): void
     {
         $all = Setting::allValues();
-        $this->form->fill(collect(self::KEYS)->mapWithKeys(fn ($k) => [$k => $all[$k] ?? null])->all());
+        $this->form->fill(collect(self::KEYS)->mapWithKeys(fn ($k) => [$k => $all[$k] ?? null])->all()
+            + ['require_location_confirmation' => \App\Services\DeliveryCoordinator::confirmationRequired()]);
     }
 
     public function form(Schema $schema): Schema
@@ -62,16 +64,28 @@ class StoreSettings extends Page
                 TextInput::make('delivery_hours')->label('Delivery hours')->maxLength(120)->placeholder('e.g. Mon–Sat 8:00–20:00'),
                 Textarea::make('delivery_instructions')->label('Delivery information shown at checkout')->maxLength(500)->rows(2),
             ]),
+            Section::make('Delivery location confirmation')->schema([
+                Toggle::make('require_location_confirmation')->label('Customer Care must confirm the delivery location by telephone before a rider is assigned or the order is marked ready for dispatch'),
+            ]),
             Section::make('Payment')->schema([
                 TextInput::make('payment_window_minutes')->label('Payment window (minutes)')->integer()->required()->minValue(10)->maxValue(1440)
                     ->helperText('Unpaid orders are cancelled and their stock released after this time.'),
             ]),
-            Section::make('Support contacts')->columns(2)
-                ->description('Shown in the footer, checkout, order pages and emails. Leave blank to use the values from .env / config.')
+            Section::make('Customer Care & business contacts')->columns(2)
+                ->description('Used in customer emails, order confirmations, location requests, delivery messages, the footer and checkout. Telephone numbers become click-to-call links. Leave blank to use the values from .env / config — nothing is invented.')
                 ->schema([
-                    TextInput::make('support_phone')->label('Support phone')->tel()->maxLength(20)->regex('/^\+?[0-9 ]{9,15}$/'),
+                    TextInput::make('support_phone')->label('Customer Care telephone')->tel()->maxLength(20)->regex('/^\+?[0-9 ]{9,15}$/')->rule(fn () => \App\Support\Phone::rule()),
                     TextInput::make('support_whatsapp')->label('WhatsApp number')->tel()->maxLength(20)->regex('/^\+?[0-9 ]{9,15}$/'),
-                    TextInput::make('support_email')->label('Customer support email')->email()->maxLength(255),
+                    TextInput::make('support_email')->label('Customer Care email')->email()->maxLength(255),
+                    TextInput::make('market_boss_email')->label('Market Boss email(s)')->maxLength(500)
+                        ->helperText('Completed sales, payment, delivery and financial alerts. Separate several with commas.')
+                        ->rule(fn () => function (string $attribute, $value, $fail) {
+                            foreach (array_filter(array_map('trim', explode(',', (string) $value))) as $email) {
+                                if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                                    $fail("“{$email}” is not a valid email address.");
+                                }
+                            }
+                        }),
                     TextInput::make('staff_alert_email')->label('Internal alert email(s)')->maxLength(500)
                         ->helperText('Where staff notifications go (new paid orders, flagged issues, refunds). Separate several with commas.')
                         ->rule(fn () => function (string $attribute, $value, $fail) {

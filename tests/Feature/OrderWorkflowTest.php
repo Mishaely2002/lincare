@@ -89,6 +89,7 @@ class OrderWorkflowTest extends TestCase
 
         $this->workflow->transition($order, 'confirmed', $care);
         $this->workflow->transition($order, 'processing', $admin);
+        $this->confirmLocation($order);
         $this->workflow->transition($order, 'ready_for_dispatch', $admin);
         $this->workflow->assignRider($order->refresh(), $rider, $admin);
 
@@ -102,7 +103,7 @@ class OrderWorkflowTest extends TestCase
         Mail::assertQueued(OrderStatusMail::class, fn ($m) => $m->event === 'out_for_delivery');
 
         // Failed attempt and re-dispatch: no second deduction.
-        $this->post(route('rider.failed', $order), ['note' => 'Customer not home'])->assertRedirect(route('rider.index'));
+        $this->post(route('rider.failed', $order), ['note' => 'Customer not home'])->assertRedirect(route('rider.show', $order));
         $this->post(route('rider.start', $order->refresh()));
         $this->assertSame(8, $product->inventory()->value('quantity_on_hand'));
         $otp = $order->refresh()->delivery_otp;
@@ -127,6 +128,7 @@ class OrderWorkflowTest extends TestCase
     {
         $order = $this->paidOrder();
         $rider = $this->rider();
+        $this->confirmLocation($order);
         foreach (['confirmed', 'processing', 'ready_for_dispatch'] as $s) {
             $this->workflow->transition($order->refresh(), $s);
         }
@@ -145,6 +147,7 @@ class OrderWorkflowTest extends TestCase
         $mine = $this->rider();
         $other = $this->rider();
         $this->workflow->transition($order, 'confirmed');
+        $this->confirmLocation($order);
         $this->workflow->assignRider($order->refresh(), $mine);
 
         $this->actingAs($other->user)->get(route('rider.show', $order))->assertNotFound();

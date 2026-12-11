@@ -1,0 +1,35 @@
+/* LinCare delivery maps (Leaflet) — brand blue #0B2FC9 / red #E30613 */
+.lc-map { width: 100%; height: 280px; border-radius: 14px; overflow: hidden; border: 1px solid #DDE3F5; background: #EEF3FF; z-index: 0; }
+@media (min-width: 768px) { .lc-map { height: 340px; } }
+.lc-map--tall { height: 360px; }
+@media (min-width: 768px) { .lc-map--tall { height: 420px; } }
+.lc-map .leaflet-control-attribution { font-size: 10px; }
+
+.lc-map-pin span { position: absolute; left: 4px; top: 0; width: 20px; height: 20px; border-radius: 50% 50% 50% 0; background: #E30613; border: 3px solid #fff; transform: rotate(-45deg); box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+.lc-map-pin span::after { content: ''; position: absolute; left: 5px; top: 5px; width: 4px; height: 4px; border-radius: 50%; background: #fff; }
+.lc-map-live span { display: block; width: 18px; height: 18px; border-radius: 50%; background: #0B2FC9; border: 3px solid #fff; box-shadow: 0 0 0 0 rgba(11,47,201,.55); animation: lc-live-pulse 1.8s infinite; }
+@keyframes lc-live-pulse { 0% { box-shadow: 0 0 0 0 rgba(11,47,201,.55); } 70% { box-shadow: 0 0 0 16px rgba(11,47,201,0); } 100% { box-shadow: 0 0 0 0 rgba(11,47,201,0); } }
+@media (prefers-reduced-motion: reduce) { .lc-map-live span { animation: none; } }
+
+.lc-gps-status { margin-top: .75rem; padding: .65rem .85rem; border-radius: 10px; font-size: .875rem; line-height: 1.4; background: #EEF3FF; color: #0A1A5C; }
+.lc-gps-status--ok { background: #E7F6EC; color: #0F5C2E; }
+.lc-gps-status--warn { background: #FFF6E0; color: #7A4B00; }
+.lc-gps-status--bad { background: #FDECEC; color: #9B0A12; }
+.lc-gps-status--info { background: #EEF3FF; color: #0A1A5C; }
+
+.lc-gps-actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+.lc-gps-actions .btn { white-space: nowrap; }
+.lc-gps-meta { font-size: .8rem; color: #5B6478; }
+.lc-gps-privacy { margin-top: .6rem; font-size: .75rem; color: #5B6478; }
+
+.lc-live-badge { display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .7rem; border-radius: 999px; background: #F1F3F9; color: #5B6478; font-size: .78rem; font-weight: 700; }
+.lc-live-badge::before { content: ''; width: .55rem; height: .55rem; border-radius: 50%; background: #A3ABBF; }
+.lc-live-badge.is-on { background: #E7F6EC; color: #0F5C2E; }
+.lc-live-badge.is-on::before { background: #16A34A; animation: lc-blink 1.2s infinite; }
+@keyframes lc-blink { 50% { opacity: .3; } }
+
+.lc-map-info { margin-top: .6rem; font-size: .85rem; color: #0A1A5C; }
+.lc-map-empty { margin-top: .6rem; font-size: .85rem; color: #7A4B00; }
+.lc-nav { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .85rem; }
+.lc-nav a { flex: 1 1 12rem; justify-content: center; }
+[data-gps-live].is-live { border-color: #16A34A; }

@@ -33,11 +33,10 @@ final class Contact
         return strlen($d) === 10 ? substr($d, 0, 4).' '.substr($d, 4, 3).' '.substr($d, 7) : (string) $phone;
     }
 
+    /** Click-to-call link (tel:+255…) — see App\Support\Phone for the normalisation rules. */
     public static function tel(?string $phone): ?string
     {
-        $n = self::international($phone);
-
-        return $n ? 'tel:+'.$n : null;
+        return Phone::tel($phone);
     }
 
     public static function phone(): ?string

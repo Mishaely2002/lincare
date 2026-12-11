@@ -7,10 +7,10 @@
     $img = fn (string $name) => asset("images/home/{$name}");
 
     $services = [
-        ['Car Wash Booking', 'Book your car wash easily and keep your vehicle sparkling clean.', '01_car_wash.png', 'car', 'Book a Car Wash', route('service-request.create', ['service' => 'car_wash'])],
-        ['Barber Shop Booking', 'Find a professional barber and book your appointment.', '02_barber_shop.png', 'scissors', 'Book a Barber', route('service-request.create', ['service' => 'barber'])],
+        ['Car Wash Booking', 'Book your car wash easily and keep your vehicle sparkling clean.', '01_car_wash.png', 'car', 'Book a Car Wash', route('services.coming-soon', 'car-wash')],
+        ['Barber Shop Booking', 'Find a professional barber and book your appointment.', '02_barber_shop.png', 'scissors', 'Book a Barber', route('services.coming-soon', 'barber')],
         ['LinCare Supermarket', 'Browse and buy quality products at great prices.', '03_supermarket.png', 'cart', 'Shop Now', route('shop.home')],
-        ['LinCare Real Estate', 'Find your dream property for home or investment.', '04_real_estate.png', 'home', 'View Properties', route('service-request.create', ['service' => 'general'])],
+        ['LinCare Real Estate', 'Find your dream property for home or investment.', '04_real_estate.png', 'home', 'View Properties', route('services.coming-soon', 'real-estate')],
     ];
 
     // TODO: replace with real customer reviews (sample text from the design mock-up).
@@ -34,10 +34,6 @@
             <h1>Your One-Stop <span>Convenience Hub</span></h1>
             <p class="lc-hero__lead">Book a car wash, get professional barber services, shop quality products at LinCare Supermarket, and find your dream property with LinCare Real Estate — all in one place!</p>
             <div class="lc-hero__ctas">
-                <a href="{{ route('service-request.create') }}" class="lc-pill lc-pill--red lc-pill--lg">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/></svg>
-                    Book Now <x-lc-icon name="arrow-right" />
-                </a>
                 <a href="#services" class="lc-pill lc-pill--outline lc-pill--lg">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M10 8.5v7l5.5-3.5z" fill="#fff"/></svg>
                     Explore Services

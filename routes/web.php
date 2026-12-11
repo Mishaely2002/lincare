@@ -4,6 +4,8 @@ use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
+use App\Http\Controllers\ComingSoonController;
+use App\Http\Controllers\DeliveryLocationController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\RiderController;
@@ -18,6 +20,8 @@ use Illuminate\Support\Facades\Route;
 Route::view('/', 'home')->name('home');
 Route::get('/request', [ServiceRequestController::class, 'create'])->name('service-request.create');
 Route::post('/request', [ServiceRequestController::class, 'store'])->middleware('throttle:forms')->name('service-request.store');
+// Services that are not running yet (car wash, barber, real estate): "Under Development" pages.
+Route::get('/services/{service}', ComingSoonController::class)->where('service', '[a-z-]+')->name('services.coming-soon');
 
 // ── LinCare Supermarket ────────────────────────────────────────
 Route::prefix('supermarket')->group(function () {
@@ -60,6 +64,11 @@ Route::middleware('auth')->prefix('account/orders')->name('account.orders.')->gr
     Route::get('/{order}/payment/poll', [PaymentController::class, 'poll'])->middleware('throttle:30,1')->name('payment.poll');
     Route::post('/{order}/received', [OrderController::class, 'confirmReceipt'])->name('received');
     Route::post('/{order}/cancel', [OrderController::class, 'cancel'])->middleware('throttle:forms')->name('cancel');
+    // GPS delivery location (coordinates only in the POST body, never in the URL).
+    Route::post('/{order}/location', [DeliveryLocationController::class, 'share'])->middleware('throttle:gps')->name('location.share');
+    Route::post('/{order}/live/start', [DeliveryLocationController::class, 'liveStart'])->middleware('throttle:gps')->name('live.start');
+    Route::post('/{order}/live/update', [DeliveryLocationController::class, 'liveUpdate'])->middleware('throttle:gps-live')->name('live.update');
+    Route::post('/{order}/live/stop', [DeliveryLocationController::class, 'liveStop'])->middleware('throttle:gps')->name('live.stop');
 });
 
 // ── Rider dashboard (assigned orders only) ─────────────────────
@@ -70,6 +79,9 @@ Route::middleware(['auth', EnsureRider::class])->prefix('rider')->name('rider.')
     Route::post('/orders/{order}/start', [RiderController::class, 'start'])->name('start');
     Route::post('/orders/{order}/delivered', [RiderController::class, 'deliver'])->middleware('throttle:10,1')->name('deliver');
     Route::post('/orders/{order}/failed', [RiderController::class, 'failed'])->name('failed');
+    Route::post('/orders/{order}/contact', [RiderController::class, 'contact'])->middleware('throttle:30,1')->name('contact');
+    Route::post('/orders/{order}/returned', [RiderController::class, 'returned'])->name('returned');
+    Route::get('/orders/{order}/location', [DeliveryLocationController::class, 'riderFeed'])->middleware('throttle:gps-feed')->name('location');
 });
 Route::get('/supermarket/offers', [ShopController::class, 'offers'])->name('shop.offers');
 Route::get('/supermarket/brands', [ShopController::class, 'brands'])->name('shop.brands');
@@ -86,6 +98,13 @@ Route::middleware('guest')->group(function () {
     Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:forms')->name('password.update');
 });
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
+
+// ── Dashboard notifications (customers & riders; staff use the admin bell) ──
+Route::middleware('auth')->prefix('notifications')->name('notifications.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\NotificationController::class, 'index'])->name('index');
+    Route::post('/read-all', [\App\Http\Controllers\NotificationController::class, 'readAll'])->name('read-all');
+    Route::post('/{id}/open', [\App\Http\Controllers\NotificationController::class, 'open'])->whereUuid('id')->name('open');
+});
 
 // ── Customer account ──────────────────────────────────────────
 Route::middleware('auth')->prefix('account')->name('account.')->group(function () {
@@ -109,5 +128,8 @@ Route::middleware('auth')->prefix('account')->name('account.')->group(function (
 // Daily management report preview (administrators only; same HTML as the email).
 Route::get('/staff/reports/daily/{date}', \App\Http\Controllers\Admin\DailyReportPreviewController::class)
     ->middleware(['auth', 'can:settings.manage'])->where('date', '\d{4}-\d{2}-\d{2}')->name('reports.daily.preview');
+// Customer Care map feed (polling fallback for the live map).
+Route::get('/staff/orders/{order}/location', [DeliveryLocationController::class, 'staffFeed'])
+    ->middleware(['auth', 'throttle:gps-feed'])->name('staff.orders.location');
 Route::get('/staff/emails/{log}/preview', \App\Http\Controllers\Admin\EmailPreviewController::class)
     ->middleware(['auth', 'can:settings.manage'])->whereNumber('log')->name('emails.preview');

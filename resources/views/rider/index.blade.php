@@ -28,11 +28,16 @@
                             <p class="font-semibold text-deep">#{{ $order->order_number }} · {{ $order->items_count }} item(s)</p>
                             <p class="text-sm text-muted">{{ $order->ward }}, {{ $order->district }}</p>
                         </div>
-                        <span class="badge {{ $order->badgeClass() }}">{{ $order->statusLabel() }}</span>
+                        <div class="flex flex-wrap gap-2">
+                            @if ($order->riderStatusLabel())<span class="lc-pill-status">{{ $order->riderStatusLabel() }}</span>@endif
+                            <span class="badge {{ $order->badgeClass() }}">{{ $order->statusLabel() }}</span>
+                        </div>
                     </div>
-                    <p class="mt-2 text-sm text-deep">{{ $order->customer_name }} ·
-                        <a href="{{ Contact::tel($order->customer_phone) }}" class="font-semibold text-brand">{{ $order->customer_phone }}</a></p>
-                    <a href="{{ route('rider.show', $order) }}" class="btn btn-primary btn-sm mt-4">Open</a>
+                    <p class="mt-2 text-sm text-deep">{{ $order->customer_name }} · {{ $order->customer_phone }}</p>
+                    <div class="mt-4 flex flex-wrap gap-2">
+                        @if (Contact::tel($order->customer_phone))<a href="{{ Contact::tel($order->customer_phone) }}" class="lc-call lc-call--sm"><x-lc-icon name="phone" /> Call customer</a>@endif
+                        <a href="{{ route('rider.show', $order) }}" class="btn btn-primary btn-sm">Open</a>
+                    </div>
                 </li>
             @endforeach
         </ul>

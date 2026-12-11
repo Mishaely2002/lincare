@@ -247,7 +247,11 @@ class CheckoutPaymentTest extends TestCase
         $this->assertSame('M-PESA', $payment->fresh()->channel);
         $this->assertSame(1, $order->histories()->where('to_status', 'awaiting_customer_care_confirmation')->count(), 'No duplicate transitions');
         Mail::assertQueued(OrderStatusMail::class, fn ($m) => $m->event === 'payment_verified');
-        Mail::assertQueuedCount(3); // payment_pending + payment_verified + 1 staff alert — no duplicates
+        // Customer: payment_pending + payment_verified. Customer Care (ops@): checkout started, new order
+        // (confirm location) and 1 payment alert. Repeated webhooks add nothing — no duplicates.
+        Mail::assertQueued(\App\Mail\EventNotificationMail::class, fn ($m) => $m->event->type === 'order.placed' && $m->hasTo('ops@example.test'));
+        Mail::assertQueued(\App\Mail\EventNotificationMail::class, fn ($m) => $m->event->type === 'checkout.started');
+        Mail::assertQueuedCount(5);
         Mail::assertQueued(StaffOrderAlertMail::class, fn ($m) => $m->event === 'paid_order_needs_confirmation' && $m->hasTo('ops@example.test'));
     }
 

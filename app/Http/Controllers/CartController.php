@@ -52,6 +52,13 @@ class CartController extends Controller
             return $this->respond($request, false, $e->getMessage());
         }
 
+        // Customer Care: first cart activity of a signed-in customer each day.
+        $user = $request->user();
+        if ($user && ! $user->isStaff()) {
+            app(\App\Services\Notifications\NotificationCenter::class)->record('cart.activity', 'user:'.$user->id.':'.now()->toDateString(),
+                subject: $user, data: ['product' => $product->name, 'quantity' => (int) ($data['quantity'] ?? 1)]);
+        }
+
         if (filled($data['sq'] ?? null)) {
             rescue(fn () => \App\Services\SearchAnalytics::recordCartAdd($data['sq'], $product->id), report: false);
         }

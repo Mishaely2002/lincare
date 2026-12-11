@@ -49,7 +49,7 @@ class StaffOrderAlertMail extends Mailable implements ShouldQueue
 
     public function content(): Content
     {
-        $order = $this->order->fresh(['items', 'rider.user', 'successfulPayment']) ?? $this->order;
+        $order = $this->order->fresh(['items', 'rider.user', 'successfulPayment', 'locationConfirmation']) ?? $this->order;
 
         return new Content(view: 'emails.staff-order-alert', with: [
             'order' => $order,

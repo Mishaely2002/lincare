@@ -281,6 +281,7 @@ class EmailNotificationsTest extends TestCase
         $order = $this->verifiedPayment();
         $workflow = app(OrderWorkflow::class);
         $workflow->transition($order, 'confirmed');
+        $this->confirmLocation($order);
 
         $workflow->assignRider($order->refresh(), $first);
         Mail::assertQueued(DeliveryAssignmentMail::class, fn ($m) => $m->hasTo('rider1@example.test') && $m->kind === 'assigned');
@@ -297,7 +298,7 @@ class EmailNotificationsTest extends TestCase
         Mail::assertQueued(DeliveryAssignmentMail::class, 3);
 
         $new = new DeliveryAssignmentMail($order->refresh(), $second);
-        $this->assertSame('New Delivery Assignment – '.$order->order_number, $new->envelope()->subject);
+        $this->assertSame('NEW DELIVERY ASSIGNED – LINCARE SUPERMARKET', $new->envelope()->subject);
         $new->assertSeeInHtml('Asha Juma')->assertSeeInHtml('Kinondoni')->assertSeeInHtml('0712345678')->assertDontSeeInHtml('M-PESA');
         $removed = new DeliveryAssignmentMail($order, $first, 'removed');
         $this->assertSame('Delivery Assignment Updated – '.$order->order_number, $removed->envelope()->subject);

@@ -1,0 +1,41 @@
+/* Storefront notification centre + rider delivery coordination.
+   Plain CSS (public/css/app.css is precompiled Tailwind). */
+.lc-ntf-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .75rem; }
+.lc-ntf-banner { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1.25rem; padding: 1rem; border-radius: 1rem; background: #0B2FC9; color: #fff; }
+.lc-ntf-banner::before, .lc-ntf-banner::after { content: ""; flex: 1; max-width: 9rem; height: 2px; background: linear-gradient(90deg, rgba(255,255,255,0), #fff); }
+.lc-ntf-banner::after { background: linear-gradient(90deg, #fff, rgba(255,255,255,0)); }
+.lc-ntf-banner svg { width: 1.8rem; height: 1.8rem; }
+.lc-ntf-list { margin-top: 1rem; display: grid; gap: .75rem; }
+.lc-ntf { display: flex; gap: .9rem; padding: 1rem 1.1rem; border-radius: 1rem; background: #fff; border: 1px solid rgba(8,8,90,.08); box-shadow: 0 10px 24px -20px rgba(8,8,90,.5); }
+.lc-ntf.is-unread { background: #EEF3FF; border-color: rgba(11,47,201,.25); }
+.lc-ntf__dot { flex-shrink: 0; width: .65rem; height: .65rem; margin-top: .45rem; border-radius: 999px; background: transparent; }
+.lc-ntf.is-unread .lc-ntf__dot { background: #E80909; }
+.lc-ntf__body { flex: 1; min-width: 0; }
+.lc-ntf__title { font-weight: 700; color: #08085A; }
+.lc-ntf__text { margin-top: .2rem; font-size: .92rem; line-height: 1.5; color: #4A4F75; overflow-wrap: anywhere; }
+.lc-ntf__meta { margin-top: .35rem; font-size: .78rem; color: #6B7094; }
+.lc-ntf__actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .7rem; }
+.lc-ntf__actions form { margin: 0; }
+
+/* Big click-to-call button */
+.lc-call { display: inline-flex; align-items: center; justify-content: center; gap: .6rem; padding: .85rem 1.4rem; border-radius: .9rem; background: #E80909; color: #fff !important; font-weight: 800; letter-spacing: .02em; text-decoration: none; box-shadow: 0 12px 24px -14px rgba(232,9,9,.9); }
+.lc-call:hover { background: #C10606; }
+.lc-call svg { width: 1.25rem; height: 1.25rem; }
+.lc-call--sm { padding: .5rem .9rem; font-size: .88rem; box-shadow: none; }
+.lc-call--block { display: flex; width: 100%; padding: 1rem; font-size: 1.1rem; }
+
+.lc-pill-status { display: inline-flex; align-items: center; padding: .25rem .7rem; border-radius: 999px; font-size: .78rem; font-weight: 700; background: #EEF3FF; color: #0B2FC9; }
+.lc-pill-status--ok { background: #E6F6EC; color: #0F7A3D; }
+.lc-pill-status--warn { background: #FFF4E0; color: #9A5B00; }
+.lc-pill-status--bad { background: #FDECEC; color: #B00707; }
+
+.lc-kv { display: grid; grid-template-columns: minmax(7.5rem, 34%) 1fr; gap: .35rem .9rem; margin-top: .75rem; font-size: .95rem; }
+.lc-kv dt { color: #6B7094; }
+.lc-kv dd { color: #08085A; margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.lc-outcomes { display: grid; gap: .5rem; margin-top: .75rem; }
+.lc-outcomes label { display: flex; align-items: center; gap: .6rem; padding: .7rem .85rem; border-radius: .8rem; border: 1px solid rgba(8,8,90,.12); cursor: pointer; font-weight: 600; color: #08085A; }
+.lc-outcomes label:has(input:checked) { border-color: #0B2FC9; background: #EEF3FF; }
+.lc-outcomes small { display: block; font-weight: 400; color: #6B7094; }
+.lc-history { margin-top: .75rem; display: grid; gap: .5rem; font-size: .88rem; }
+.lc-history li { padding: .55rem .75rem; border-radius: .7rem; background: #F6F7FF; color: #4A4F75; }
+@media (min-width: 640px) { .lc-outcomes { grid-template-columns: 1fr 1fr; } }

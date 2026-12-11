@@ -7,10 +7,10 @@
 @section('body')
 @php
     $navServices = [
-        ['Car Wash Booking', route('service-request.create', ['service' => 'car_wash']), 'car'],
-        ['Barber Shop Booking', route('service-request.create', ['service' => 'barber']), 'scissors'],
+        ['Car Wash Booking', route('services.coming-soon', 'car-wash'), 'car'],
+        ['Barber Shop Booking', route('services.coming-soon', 'barber'), 'scissors'],
         ['LinCare Supermarket', route('shop.home'), 'cart'],
-        ['LinCare Real Estate', route('service-request.create', ['service' => 'general']), 'home'],
+        ['LinCare Real Estate', route('services.coming-soon', 'real-estate'), 'home'],
     ];
     $onHome = request()->routeIs('home');
 @endphp

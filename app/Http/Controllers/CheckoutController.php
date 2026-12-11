@@ -65,13 +65,18 @@ class CheckoutController extends Controller
 
         $data = $request->validate([
             'customer_name' => ['required', 'string', 'max:120'],
-            'customer_phone' => ['required', 'string', 'max:20', 'regex:/^\+?[0-9 ]{9,15}$/'],
+            'customer_phone' => ['required', 'string', 'max:20', 'regex:/^\+?[0-9 ]{9,15}$/', \App\Support\Phone::rule()],
             'customer_email' => ['required', 'email', 'max:255'],
             'delivery_area_id' => ['required', 'integer'],
             'street' => ['required', 'string', 'max:160'],
             'house_number' => ['nullable', 'string', 'max:100'],
             'landmark' => ['nullable', 'string', 'max:160'],
             'delivery_instructions' => ['nullable', 'string', 'max:500'],
+            // Optional GPS pin (filled by the browser only after the customer pressed "Share my location").
+            'gps_latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:gps_longitude'],
+            'gps_longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:gps_latitude'],
+            'gps_accuracy' => ['nullable', 'numeric', 'min:0', 'max:100000'],
+            'gps_captured_at' => ['nullable', 'integer'],
         ], [
             'customer_phone.regex' => 'Enter a valid phone number, e.g. 0712 345 678.',
             'delivery_area_id.required' => 'Choose your region, district and ward.',
@@ -83,7 +88,25 @@ class CheckoutController extends Controller
             return back()->withInput()->withErrors(['delivery_area_id' => 'Sorry, we do not deliver to that area yet. Please choose another ward.']);
         }
 
+        if (filled($data['gps_latitude'] ?? null)) {
+            try {
+                app(\App\Services\GpsLocationService::class)->point(['latitude' => $data['gps_latitude'], 'longitude' => $data['gps_longitude'], 'accuracy' => $data['gps_accuracy'] ?? null]);
+            } catch (\DomainException $e) {
+                return back()->withInput()->withErrors(['gps_latitude' => $e->getMessage()]);
+            }
+        } else {
+            $data = array_diff_key($data, array_flip(['gps_latitude', 'gps_longitude', 'gps_accuracy', 'gps_captured_at']));
+        }
+
         $request->session()->put(self::DRAFT, $data);
+
+        // Customer Care: customer reached checkout (once per customer per day).
+        $quote = $this->pricing->quote($area, $this->cart->revalidate()['subtotal']);
+        app(\App\Services\Notifications\NotificationCenter::class)->record('checkout.started', 'user:'.$request->user()->id.':'.now()->toDateString(),
+            subject: $request->user(), data: [
+                'phone' => $data['customer_phone'], 'delivery_area_id' => $area->id, 'street' => $data['street'],
+                'subtotal' => $quote['subtotal'], 'delivery_fee' => $quote['delivery_fee'], 'free_delivery' => $quote['free_delivery'],
+            ]);
 
         return redirect()->route('checkout.review');
     }
@@ -186,6 +209,7 @@ class CheckoutController extends Controller
                     }
 
                     $workflow->reserveStock($order);           // row-locked; throws if stock ran out
+                    app(\App\Services\DeliveryCoordinator::class)->open($order);   // location: awaiting confirmation
                     $workflow->history($order, null, 'pending_payment', 'Order placed; awaiting ClickPesa payment', $user);
                     $this->cart->current(create: false)?->items()->delete();
 
@@ -196,8 +220,22 @@ class CheckoutController extends Controller
             }
 
             $request->session()->forget(self::DRAFT);
+            // GPS pin shared at checkout is saved against the new order (never blocks the order).
+            if (filled($draft['gps_latitude'] ?? null)) {
+                rescue(fn () => app(\App\Services\GpsLocationService::class)->share($order, $user, [
+                    'latitude' => $draft['gps_latitude'], 'longitude' => $draft['gps_longitude'],
+                    'accuracy' => $draft['gps_accuracy'] ?? null, 'captured_at' => $draft['gps_captured_at'] ?? null,
+                    'landmark' => $draft['landmark'] ?? null,
+                ], 'checkout'));
+            }
             AuditLogger::log('order.created', $order, null, ['order_number' => $order->order_number, 'total' => $order->total]);
             $notifier->customer($order, 'payment_pending');
+            // Customer Care: new order → call the customer to confirm the delivery location.
+            $center = app(\App\Services\Notifications\NotificationCenter::class);
+            $center->record('order.placed', 'order:'.$order->id, $order);
+            if ($quote['free_delivery']) {
+                $center->record('order.free_delivery', 'order:'.$order->id, $order);
+            }
 
             try {
                 $payment = $payments->start($order);

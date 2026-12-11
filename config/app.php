@@ -54,6 +54,10 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
+    // Redirect http:// to https://, send HSTS and build every link with https://.
+    // On automatically when APP_URL starts with https://; FORCE_HTTPS=false turns it off.
+    'force_https' => (bool) env('FORCE_HTTPS', str_starts_with((string) env('APP_URL', ''), 'https://')),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

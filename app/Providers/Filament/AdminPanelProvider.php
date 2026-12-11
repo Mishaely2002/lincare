@@ -39,6 +39,9 @@ class AdminPanelProvider extends PanelProvider
             ->sidebarCollapsibleOnDesktop()
             // Navigate between admin pages without full reloads (only the content is swapped).
             ->spa()
+            // Internal notification bell (notifications table): unread count, history, read/unread.
+            ->databaseNotifications()
+            ->databaseNotificationsPolling('30s')
             ->globalSearchKeyBindings(['ctrl+k', 'command+k'])
             ->colors([
                 'primary' => Color::hex('#0500FE'),
@@ -56,6 +59,8 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => new HtmlString(
                 '<link rel="stylesheet" href="'.asset('css/admin-theme.css').'?v='.@filemtime(public_path('css/admin-theme.css')).'">'
             ))
+            // Leaflet map + live location script, only on the order page.
+            ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('partials.gps-assets'), scopes: \App\Filament\Resources\Orders\Pages\ViewOrder::class)
             ->renderHook(PanelsRenderHook::SIDEBAR_FOOTER, fn () => view('filament.hooks.sidebar-footer'))
             ->renderHook(PanelsRenderHook::USER_MENU_BEFORE, fn () => view('filament.hooks.topbar-user'))
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')

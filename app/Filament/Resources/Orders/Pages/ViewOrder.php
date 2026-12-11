@@ -3,13 +3,19 @@
 namespace App\Filament\Resources\Orders\Pages;
 
 use App\Filament\Resources\Orders\OrderResource;
+use App\Models\DeliveryArea;
+use App\Models\DeliveryLocationConfirmation;
 use App\Models\Order;
 use App\Models\Rider;
+use App\Services\DeliveryCoordinator;
 use App\Services\OrderWorkflow;
 use App\Services\Payments\PaymentService;
 use App\Support\Money;
+use App\Support\Phone;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -36,6 +42,9 @@ class ViewOrder extends ViewRecord
         /** @var Order $o */
         $o = $this->record;
 
+        $location = in_array($o->status, ['pending_payment', 'awaiting_customer_care_confirmation', 'confirmed', 'processing', 'ready_for_dispatch'], true)
+            && ! $o->locationConfirmed() ? ' Delivery location: '.(DeliveryLocationConfirmation::STATUSES[$o->locationStatus()] ?? 'not confirmed').'.' : '';
+
         return match ($o->status) {
             'pending_payment' => 'Not paid. Nothing should be prepared until ClickPesa payment is verified.',
             'awaiting_customer_care_confirmation' => 'Paid. Customer Care: contact the customer if needed, then confirm.',
@@ -45,7 +54,7 @@ class ViewOrder extends ViewRecord
             'out_for_delivery' => 'With the rider.',
             'delivered' => 'Delivered. Waiting for customer confirmation.',
             default => null,
-        };
+        }.$location;
     }
 
     protected function getHeaderActions(): array
@@ -101,6 +110,120 @@ class ViewOrder extends ViewRecord
                         $this->done('ClickPesa says: '.(Order::PAYMENT_STATUSES[$status] ?? $status));
                     }),
             ])->label('Issues')->icon(Heroicon::OutlinedEllipsisVertical)->button()->color('gray'),
+
+            // ── Delivery location (Customer Care, by telephone) ─
+            Action::make('callCustomer')
+                ->label(fn () => $this->record->locationConfirmed() ? 'Call customer' : 'Call Customer to Confirm Location')
+                ->icon(Heroicon::OutlinedPhone)->color('success')
+                ->url(fn () => Phone::tel($this->record->customer_phone))
+                ->visible(fn () => ($this->can('orders.care') || $this->can('orders.manage')) && Phone::tel($this->record->customer_phone)
+                    && ! $this->is('completed', 'cancelled')),
+
+            ActionGroup::make([
+                Action::make('recordLocation')->label('Record location confirmation')->icon(Heroicon::OutlinedMapPin)
+                    ->visible(fn () => ($this->can('orders.care') || $this->can('orders.manage')) && ! $this->is('out_for_delivery', 'delivered', 'completed', 'cancelled'))
+                    ->modalDescription(fn () => 'Call '.$this->record->customer_name.' on '.$this->record->customer_phone.' and record what was agreed. The order cannot be dispatched until the location is confirmed.')
+                    ->fillForm(function () {
+                        $loc = $this->record->locationConfirmation;
+
+                        return [
+                            'status' => $loc && $loc->location_confirmation_status !== 'awaiting' ? $loc->location_confirmation_status : 'location_confirmed',
+                            'confirmed_address' => $loc?->confirmed_address ?? trim(implode(', ', array_filter([$this->record->house_number, $this->record->street]))),
+                            'delivery_area_id' => $loc?->delivery_area_id ?? $this->record->delivery_area_id,
+                            'landmark' => $loc?->landmark ?? $this->record->landmark,
+                            'additional_directions' => $loc?->additional_directions,
+                            'alternative_contact_number' => $loc?->alternative_contact_number,
+                            'contact_notes' => $loc?->contact_notes,
+                            'confirmed_at' => now(),
+                        ];
+                    })
+                    ->schema([
+                        Select::make('status')->label('Result of the call')->required()->native(false)
+                            ->options(collect(DeliveryLocationConfirmation::STATUSES)->except('awaiting')->all()),
+                        TextInput::make('confirmed_address')->label('Confirmed address (street, house)')->maxLength(255)
+                            ->required(fn ($get) => $get('status') === 'location_confirmed'),
+                        Select::make('delivery_area_id')->label('District / ward')->native(false)->searchable()
+                            ->options(fn () => DeliveryArea::orderBy('district')->orderBy('ward')->get()->mapWithKeys(fn (DeliveryArea $a) => [$a->id => $a->label()])->all()),
+                        TextInput::make('landmark')->label('Nearby landmark')->maxLength(255),
+                        Textarea::make('additional_directions')->label('Directions for the rider')->rows(2)->maxLength(1000),
+                        TextInput::make('alternative_contact_number')->label('Alternative phone number (if given)')->tel()->maxLength(20)->rule(fn () => Phone::rule()),
+                        Textarea::make('contact_notes')->label('Customer contact notes')->rows(2)->maxLength(1000),
+                        DateTimePicker::make('confirmed_at')->label('Date and time of the call')->seconds(false)->maxDate(now()->addMinutes(5)),
+                    ])
+                    ->action(function (array $data) {
+                        $this->guard(['orders.care', 'orders.manage']);
+                        $this->run(fn () => app(DeliveryCoordinator::class)->recordConfirmation($this->record, $data, auth()->user()), 'Location record saved');
+                    }),
+                Action::make('requestLocation')->label('Email customer for location details')->icon(Heroicon::OutlinedEnvelope)
+                    ->visible(fn () => ($this->can('orders.care') || $this->can('orders.manage')) && $this->record->customer_email
+                        && ! $this->is('delivered', 'completed', 'cancelled'))
+                    ->modalDescription(fn () => 'Sends an email to '.$this->record->customer_email.' with the order reference and the Customer Care contact details.')
+                    ->schema([
+                        CheckboxList::make('items')->label('Ask the customer for')->options(DeliveryCoordinator::REQUEST_ITEMS)
+                            ->default(array_keys(DeliveryCoordinator::REQUEST_ITEMS))->columns(2),
+                        Textarea::make('message')->label('Personal message (optional)')->rows(3)->maxLength(1000),
+                    ])
+                    ->action(function (array $data) {
+                        $this->guard(['orders.care', 'orders.manage']);
+                        $this->run(fn () => app(DeliveryCoordinator::class)->requestDetails($this->record, $data['items'] ?? [], $data['message'] ?? null, auth()->user()), 'Email sent to the customer');
+                    }),
+                Action::make('verifyGps')->label('Verify GPS location')->icon(Heroicon::OutlinedCheckBadge)
+                    ->visible(fn () => ($this->can('orders.care') || $this->can('orders.manage')) && $this->record->currentGpsLocation
+                        && ! $this->is('delivered', 'completed', 'cancelled'))
+                    ->modalDescription(fn () => 'Check the pin on the map (GPS delivery location section). Accuracy: '
+                        .($this->record->currentGpsLocation?->accuracy_m !== null ? '± '.number_format($this->record->currentGpsLocation->accuracy_m).' m' : 'not reported')
+                        .'. Call '.$this->record->customer_name.' on '.$this->record->customer_phone.' if anything is unclear.')
+                    ->fillForm(function () {
+                        $loc = $this->record->locationConfirmation;
+                        $pin = $this->record->currentGpsLocation;
+
+                        return [
+                            'decision' => 'approved',
+                            'confirm_location' => true,
+                            'confirmed_address' => $loc?->confirmed_address ?? trim(implode(', ', array_filter([$this->record->house_number, $this->record->street]))),
+                            'delivery_area_id' => $loc?->delivery_area_id ?? $this->record->delivery_area_id,
+                            'landmark' => $pin?->landmark ?? $loc?->landmark ?? $this->record->landmark,
+                            'additional_directions' => $pin?->directions ?? $loc?->additional_directions,
+                        ];
+                    })
+                    ->schema([
+                        \Filament\Forms\Components\Radio::make('decision')->label('Decision')->required()->live()
+                            ->options(['approved' => 'Approve — the pin is the right delivery place', 'rejected' => 'Reject — ask the customer to share again']),
+                        \Filament\Forms\Components\Toggle::make('confirm_location')->label('Also mark the delivery location as confirmed (allows dispatch)')
+                            ->visible(fn ($get) => $get('decision') === 'approved'),
+                        TextInput::make('confirmed_address')->label('Confirmed address (street, house)')->maxLength(255)
+                            ->visible(fn ($get) => $get('decision') === 'approved')
+                            ->required(fn ($get) => $get('decision') === 'approved' && $get('confirm_location')),
+                        Select::make('delivery_area_id')->label('District / ward')->native(false)->searchable()
+                            ->visible(fn ($get) => $get('decision') === 'approved')
+                            ->options(fn () => DeliveryArea::orderBy('district')->orderBy('ward')->get()->mapWithKeys(fn (DeliveryArea $a) => [$a->id => $a->label()])->all()),
+                        TextInput::make('landmark')->label('Landmark')->maxLength(255)->visible(fn ($get) => $get('decision') === 'approved'),
+                        Textarea::make('additional_directions')->label('Directions for the rider')->rows(2)->maxLength(1000)->visible(fn ($get) => $get('decision') === 'approved'),
+                        Textarea::make('notes')->label(fn ($get) => $get('decision') === 'rejected' ? 'Message to the customer (why, what to do)' : 'Notes (optional)')
+                            ->rows(2)->maxLength(1000)->required(fn ($get) => $get('decision') === 'rejected'),
+                    ])
+                    ->action(function (array $data) {
+                        $this->guard(['orders.care', 'orders.manage']);
+                        $pin = $this->record->currentGpsLocation;
+                        abort_unless($pin, 404);
+                        $this->run(fn () => app(\App\Services\GpsLocationService::class)->verify($pin, auth()->user(), $data['decision'], $data),
+                            $data['decision'] === 'approved' ? 'GPS location verified' : 'Location rejected — the customer has been asked to share again');
+                    }),
+                Action::make('setGps')->label('Enter GPS coordinates')->icon(Heroicon::OutlinedMapPin)
+                    ->visible(fn () => ($this->can('orders.care') || $this->can('orders.manage')) && ! $this->is('delivered', 'completed', 'cancelled'))
+                    ->modalDescription('Use this when the customer gives you exact coordinates by phone. The point is saved as verified and replaces any earlier pin.')
+                    ->schema([
+                        TextInput::make('latitude')->label('Latitude (e.g. -6.7924)')->required()->numeric()->rule('between:-90,90'),
+                        TextInput::make('longitude')->label('Longitude (e.g. 39.2083)')->required()->numeric()->rule('between:-180,180'),
+                        TextInput::make('landmark')->label('Landmark')->maxLength(255),
+                        Textarea::make('directions')->label('Directions for the rider')->rows(2)->maxLength(1000),
+                    ])
+                    ->action(function (array $data) {
+                        $this->guard(['orders.care', 'orders.manage']);
+                        $this->run(fn () => app(\App\Services\GpsLocationService::class)->share($this->record, auth()->user(), $data, 'care'), 'GPS location saved');
+                    }),
+            ])->label('Location')->icon(Heroicon::OutlinedMapPin)->button()->color('warning')
+                ->visible(fn () => ($this->can('orders.care') || $this->can('orders.manage')) && ! $this->is('completed', 'cancelled')),
 
             // ── Fulfilment ─────────────────────────────────────
             $this->step('process', 'Start preparing', 'processing', ['orders.fulfil', 'orders.manage'], Heroicon::OutlinedArchiveBox)

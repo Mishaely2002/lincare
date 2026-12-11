@@ -54,7 +54,7 @@ class AuthController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'phone' => ['required', 'string', 'max:20', 'regex:/^\+?[0-9 ]{9,15}$/'],
+            'phone' => ['required', 'string', 'max:20', 'regex:/^\+?[0-9 ]{9,15}$/', \App\Support\Phone::rule()],
             'password' => ['required', 'confirmed', PasswordRule::defaults()],
         ], ['phone.regex' => 'Enter a valid phone number, e.g. 0712 345 678.']);
 
@@ -69,6 +69,9 @@ class AuthController extends Controller
         } catch (\Throwable $e) {
             report($e);
         }
+
+        // Customer Care: new customer (email + dashboard), once per account.
+        app(\App\Services\Notifications\NotificationCenter::class)->record('customer.registered', 'user:'.$user->id, subject: $user);
 
         Auth::login($user);
         $request->session()->regenerate();

@@ -3,7 +3,12 @@
 @section('title', 'Make a request')
 
 @section('content')
-<section class="bg-gradient-to-b from-[#eef0ff] to-white py-14 sm:py-20">
+<section class="bg-gradient-to-b from-[#eef0ff] to-white pt-4 pb-10">
+    <nav class="container-site mb-8 flex flex-wrap items-center gap-1.5 text-sm" aria-label="Breadcrumb">
+        <a href="{{ route('home') }}" class="text-muted hover:text-brand" aria-label="Home"><x-lc-icon name="home" class="size-4" /></a>
+        <x-lc-icon name="arrow-right" class="size-3 text-muted" />
+        <span class="font-medium text-ink" aria-current="page">Make a request</span>
+    </nav>
     <div class="container-site grid gap-12 lg:grid-cols-[1fr_1.2fr]">
         <div>
             <p class="eyebrow">Make a request</p>
