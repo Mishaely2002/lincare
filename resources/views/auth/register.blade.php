@@ -13,7 +13,7 @@
     <x-field name="password" label="Password" type="password" required autocomplete="new-password" hint="At least 8 characters, with letters and numbers." />
     <x-field name="password_confirmation" label="Confirm password" type="password" required autocomplete="new-password" />
     <button class="btn btn-primary w-full">Create account</button>
-    <p class="text-xs text-muted">We collect only what we need to manage your account.</p>
+    <p class="text-xs text-muted">We will email you a link to activate your account. We collect only what we need to manage your account.</p>
 </form>
 @endsection
 

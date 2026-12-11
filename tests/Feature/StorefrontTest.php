@@ -40,16 +40,112 @@ class StorefrontTest extends TestCase
         $this->get(route('shop.home'))->assertSee('Weekend offer')->assertDontSee('Expired offer');
     }
 
-    public function test_registration_creates_a_customer(): void
+    private function register(string $email, string $password = 'password123'): \Illuminate\Testing\TestResponse
     {
-        $this->post(route('register'), [
-            'name' => 'Asha Mohamed', 'email' => 'asha@example.com', 'phone' => '0712 345 678',
-            'password' => 'password123', 'password_confirmation' => 'password123',
-        ])->assertRedirect(route('shop.home'));
+        return $this->post(route('register'), [
+            'name' => 'Asha Mohamed', 'email' => $email, 'phone' => '0712 345 678',
+            'password' => $password, 'password_confirmation' => $password,
+        ]);
+    }
+
+    public function test_registration_creates_an_inactive_customer_and_emails_an_activation_link(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+
+        $this->register('asha@example.com')->assertRedirect(route('verification.notice'))
+            ->assertSessionHas('activation_email', 'asha@example.com');
+        $this->assertGuest();
+        $this->get(route('verification.notice'))->assertOk()->assertSee('Check your email')->assertSee('asha@example.com');
 
         $user = User::where('email', 'asha@example.com')->firstOrFail();
         $this->assertTrue($user->hasRole(Access::CUSTOMER));
+        $this->assertFalse($user->hasVerifiedEmail());
         $this->assertFalse($user->canAccessPanel(\Filament\Facades\Filament::getPanel('admin')));
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\AccountActivationMail::class, fn ($m) => $m->hasTo('asha@example.com'));
+    }
+
+    public function test_customers_cannot_sign_in_before_activating_and_the_link_activates_the_account(): void
+    {
+        $this->register('asha@example.com');
+
+        // Right password, not activated: refused, with the option to resend the link.
+        $this->post(route('login'), ['email' => 'asha@example.com', 'password' => 'password123'])
+            ->assertSessionHasErrors('email')->assertSessionHas('activation_email', 'asha@example.com');
+        $this->assertGuest();
+        $this->get(route('login'))->assertSee('Resend activation link');
+
+        // Wrong password: the usual message only (does not reveal that the account exists).
+        $this->post(route('login'), ['email' => 'asha@example.com', 'password' => 'wrong-pass1'])
+            ->assertSessionHasErrors('email')->assertSessionMissing('activation_email');
+
+        $user = User::where('email', 'asha@example.com')->firstOrFail();
+        $this->get($user->activationUrl())->assertRedirect(route('login'))->assertSessionHas('status');
+        $this->assertTrue($user->fresh()->hasVerifiedEmail());
+
+        $this->post(route('login'), ['email' => 'asha@example.com', 'password' => 'password123'])->assertRedirect();
+        $this->assertAuthenticatedAs($user);
+
+        // Opening the link again later is harmless.
+        auth()->logout();
+        $this->get($user->activationUrl())->assertRedirect(route('login'))
+            ->assertSessionHas('status', 'Your account is already active. Please sign in.');
+    }
+
+    public function test_tampered_and_expired_activation_links_are_refused_kindly(): void
+    {
+        $this->register('asha@example.com');
+        $user = User::where('email', 'asha@example.com')->firstOrFail();
+
+        $this->get(route('verification.verify', ['id' => $user->id, 'hash' => sha1('someone@else.test')]))
+            ->assertRedirect(route('verification.notice'))->assertSessionHas('warning');
+        $this->get(route('verification.verify', ['id' => $user->id, 'hash' => sha1($user->email)]))   // unsigned
+            ->assertRedirect(route('verification.notice'))->assertSessionHas('warning');
+
+        $url = $user->activationUrl();
+        $this->travel(User::activationLinkHours() + 1)->hours();
+        $this->get($url)->assertRedirect(route('verification.notice'))->assertSessionHas('warning');
+
+        $this->assertFalse($user->fresh()->hasVerifiedEmail());
+    }
+
+    public function test_activation_link_can_be_resent_without_revealing_accounts(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        $this->register('asha@example.com');
+        \Illuminate\Support\Facades\Mail::assertSentCount(1);
+
+        $this->post(route('verification.send'), ['email' => 'asha@example.com'])->assertRedirect(route('verification.notice'))->assertSessionHas('status');
+        \Illuminate\Support\Facades\Mail::assertSentCount(2);
+
+        // Unknown or already-active addresses: same answer, no email.
+        $this->post(route('verification.send'), ['email' => 'nobody@example.com'])->assertSessionHas('status');
+        $active = $this->userWithRole(Access::CUSTOMER);
+        $this->post(route('verification.send'), ['email' => $active->email])->assertSessionHas('status');
+        \Illuminate\Support\Facades\Mail::assertSentCount(2);
+    }
+
+    public function test_resetting_the_password_also_activates_the_account(): void
+    {
+        $this->register('asha@example.com');
+        $user = User::where('email', 'asha@example.com')->firstOrFail();
+        $token = \Illuminate\Support\Facades\Password::createToken($user);
+
+        $this->post(route('password.update'), ['token' => $token, 'email' => 'asha@example.com', 'password' => 'newpass123', 'password_confirmation' => 'newpass123'])
+            ->assertRedirect(route('login'));
+
+        $this->assertTrue($user->fresh()->hasVerifiedEmail());
+    }
+
+    public function test_riders_registered_by_an_administrator_can_sign_in_straight_away(): void
+    {
+        $rider = \App\Filament\Resources\Riders\Pages\ManageRiders::saveRider(new \App\Models\Rider, [
+            'name' => 'Juma Rider', 'email' => 'juma.rider@example.com', 'phone' => '0754 000 111',
+            'password' => 'password123', 'vehicle' => 'motorcycle', 'is_active' => true,
+        ]);
+
+        $this->assertTrue($rider->fresh()->user->hasVerifiedEmail());
+        $this->post(route('login'), ['email' => 'juma.rider@example.com', 'password' => 'password123'])->assertRedirect();
+        $this->assertAuthenticated();
     }
 
     public function test_registration_works_on_a_server_whose_roles_were_never_seeded(): void
@@ -57,26 +153,27 @@ class StorefrontTest extends TestCase
         \Spatie\Permission\Models\Role::where('name', Access::CUSTOMER)->delete();
         app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
 
-        $this->post(route('register'), [
-            'name' => 'Neema Ali', 'email' => 'neema@example.com', 'phone' => '0713 345 678',
-            'password' => 'password123', 'password_confirmation' => 'password123',
-        ])->assertRedirect(route('shop.home'));
+        $this->register('neema@example.com')->assertRedirect(route('verification.notice'));
 
         $this->assertTrue(User::where('email', 'neema@example.com')->firstOrFail()->hasRole(Access::CUSTOMER));
     }
 
-    public function test_a_notification_failure_never_blocks_registration(): void
+    public function test_a_mail_outage_never_blocks_registration(): void
     {
+        config(['mail.default' => 'smtp', 'mail.mailers.smtp.host' => '127.0.0.1', 'mail.mailers.smtp.port' => 1, 'mail.mailers.smtp.timeout' => 2]);
+
+        $this->register('juma@example.com')->assertRedirect(route('verification.notice'))->assertSessionHas('warning');
+        $this->assertDatabaseHas('users', ['email' => 'juma@example.com']);
+    }
+
+    public function test_a_notification_failure_never_blocks_activation(): void
+    {
+        $this->register('juma@example.com');
         $this->mock(\App\Services\Notifications\NotificationCenter::class)
             ->shouldReceive('record')->andThrow(new \RuntimeException('notifications down'));
 
-        $this->post(route('register'), [
-            'name' => 'Juma Said', 'email' => 'juma@example.com', 'phone' => '0714 345 678',
-            'password' => 'password123', 'password_confirmation' => 'password123',
-        ])->assertRedirect(route('shop.home'));
-
-        $this->assertAuthenticated();
-        $this->assertDatabaseHas('users', ['email' => 'juma@example.com']);
+        $this->get(User::where('email', 'juma@example.com')->firstOrFail()->activationUrl())->assertRedirect(route('login'));
+        $this->assertTrue(User::where('email', 'juma@example.com')->firstOrFail()->hasVerifiedEmail());
     }
 
     public function test_inactive_users_cannot_sign_in(): void

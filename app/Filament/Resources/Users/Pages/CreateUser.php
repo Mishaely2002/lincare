@@ -14,6 +14,8 @@ class CreateUser extends CreateRecord
 
     protected function afterCreate(): void
     {
+        // Accounts created by an administrator are active straight away (no activation email).
+        $this->record->forceFill(['email_verified_at' => $this->record->email_verified_at ?? now()])->save();
         AuditLogger::log('user.created', $this->record, null, $this->record->only(['name', 'email']));
         $this->syncRoles($this->record);
     }

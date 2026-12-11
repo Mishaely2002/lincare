@@ -96,7 +96,13 @@ Route::middleware('guest')->group(function () {
     Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])->middleware('throttle:forms')->name('password.email');
     Route::get('/reset-password/{token}', [AuthController::class, 'showReset'])->name('password.reset');
     Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:forms')->name('password.update');
+    // Account activation (new customers activate from an emailed link before signing in).
+    Route::get('/activate-account', [AuthController::class, 'showActivationNotice'])->name('verification.notice');
+    Route::post('/activate-account/resend', [AuthController::class, 'resendActivation'])->middleware('throttle:forms')->name('verification.send');
 });
+// The emailed link: signed + expiring, checked in the controller so an expired link gets a friendly page.
+Route::get('/activate-account/{id}/{hash}', [AuthController::class, 'activate'])
+    ->middleware('throttle:forms')->whereNumber('id')->name('verification.verify');
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
 // ── Dashboard notifications (customers & riders; staff use the admin bell) ──

@@ -9,11 +9,12 @@ use Filament\Panel;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Spatie\Permission\Traits\HasRoles;
 
-class User extends Authenticatable implements FilamentUser
+class User extends Authenticatable implements FilamentUser, MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, HasRoles, Notifiable;
@@ -50,6 +51,28 @@ class User extends Authenticatable implements FilamentUser
     public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
     {
         $this->notify(new \App\Notifications\CustomerResetPassword($token));
+    }
+
+    /** Hours an account-activation link stays valid. */
+    public static function activationLinkHours(): int
+    {
+        return max(1, (int) config('auth.verification.expire_hours', 24));
+    }
+
+    /** Signed, expiring link that activates this account (no secrets in it, only the id and an email hash). */
+    public function activationUrl(): string
+    {
+        return \Illuminate\Support\Facades\URL::temporarySignedRoute('verification.verify', now()->addHours(self::activationLinkHours()), [
+            'id' => $this->getKey(),
+            'hash' => sha1($this->getEmailForVerification()),
+        ]);
+    }
+
+    /** Account activation: sent straight away (not queued) so the customer can activate immediately. */
+    public function sendEmailVerificationNotification(): void
+    {
+        \Illuminate\Support\Facades\Mail::to($this->email)
+            ->send(new \App\Mail\AccountActivationMail($this, $this->activationUrl(), self::activationLinkHours()));
     }
 
     public function isStaff(): bool

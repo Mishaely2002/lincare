@@ -114,4 +114,13 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    /*
+    | New customer accounts must be activated from an emailed link before they can
+    | sign in. The link is signed and stays valid for this many hours.
+    */
+
+    'verification' => [
+        'expire_hours' => (int) env('ACCOUNT_ACTIVATION_HOURS', 24),
+    ],
+
 ];

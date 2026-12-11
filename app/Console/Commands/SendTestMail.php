@@ -14,7 +14,7 @@ class SendTestMail extends Command
 {
     protected $signature = 'lincare:mail-test {email : Address to send the test emails to}';
 
-    protected $description = 'Send the branded welcome and password-reset emails to an address to verify email delivery';
+    protected $description = 'Send the branded welcome, password-reset and account-activation emails to an address to verify email delivery';
 
     public function handle(): int
     {
@@ -28,7 +28,8 @@ class SendTestMail extends Command
         // An unsaved user just for rendering the templates.
         $user = new User(['name' => 'Test Customer', 'email' => $email]);
 
-        $this->line('Mailer: '.config('mail.default').' via '.config('mail.mailers.smtp.host').':'.config('mail.mailers.smtp.port'));
+        $mailer = config('mail.default');
+        $this->line('Mailer: '.$mailer.($mailer === 'smtp' ? ' via '.config('mail.mailers.smtp.host').':'.config('mail.mailers.smtp.port') : ''));
         $this->line('From:   '.config('mail.from.address'));
 
         try {
@@ -36,6 +37,8 @@ class SendTestMail extends Command
             $this->info('✓ Welcome email sent');
             Mail::to($email)->sendNow(new PasswordResetMail($user, route('password.reset', ['token' => 'test-token', 'email' => $email])));
             $this->info('✓ Password-reset email sent (the link in it is a dummy)');
+            Mail::to($email)->sendNow(new \App\Mail\AccountActivationMail($user, route('verification.notice'), User::activationLinkHours()));
+            $this->info('✓ Account-activation email sent (the link in it opens the activation page)');
         } catch (Throwable $e) {
             $this->error('Sending failed: '.$e->getMessage());
 

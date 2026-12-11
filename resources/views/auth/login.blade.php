@@ -15,6 +15,14 @@
     </div>
     <button class="btn btn-primary w-full">Sign in</button>
 </form>
+@if (session('activation_email'))
+    <form method="POST" action="{{ route('verification.send') }}" class="mt-4 rounded-xl bg-brand-50 p-4 text-sm text-deep" novalidate>
+        @csrf
+        <input type="hidden" name="email" value="{{ session('activation_email') }}">
+        <p>Didn’t get the activation email? Check your Spam folder, or get a new link.</p>
+        <button class="btn btn-outline mt-3 w-full">Resend activation link</button>
+    </form>
+@endif
 @endsection
 
 @section('below')

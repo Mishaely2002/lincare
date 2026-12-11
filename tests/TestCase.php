@@ -32,6 +32,22 @@ abstract class TestCase extends BaseTestCase
         $order->unsetRelation('locationConfirmation');
     }
 
+    /**
+     * A new customer registers, opens the activation link from the email, then signs in.
+     * Returns the sign-in response (it redirects to where they were going).
+     */
+    protected function registerActivateAndSignIn(array $data): \Illuminate\Testing\TestResponse
+    {
+        $this->post(route('register'), $data + ['password_confirmation' => $data['password']])
+            ->assertRedirect(route('verification.notice'));
+        $this->assertGuest();
+
+        $user = User::where('email', $data['email'])->firstOrFail();
+        $this->get($user->activationUrl())->assertRedirect(route('login'));
+
+        return $this->post(route('login'), ['email' => $data['email'], 'password' => $data['password']]);
+    }
+
     protected function userWithRole(string $role, array $attributes = []): User
     {
         $user = User::factory()->create($attributes + ['is_active' => true]);

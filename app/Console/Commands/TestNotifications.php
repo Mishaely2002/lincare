@@ -221,7 +221,7 @@ class TestNotifications extends Command
     private function demoUser(string $email, string $name, string $role): User
     {
         $user = User::firstOrCreate(['email' => $email], ['name' => $name, 'password' => Hash::make(Str::random(40))]);
-        $user->forceFill(['is_active' => true])->save();
+        $user->forceFill(['is_active' => true, 'email_verified_at' => $user->email_verified_at ?? now()])->save();
         $user->syncRoles([$role]);
 
         return $user;

@@ -31,10 +31,20 @@ class AuthController extends Controller
 
         $guestCart = $request->session()->get(CartService::SESSION_KEY);
 
-        if (! Auth::attempt($credentials + ['is_active' => true], $request->boolean('remember'))) {
+        if (! Auth::validate($credentials + ['is_active' => true])) {
             throw ValidationException::withMessages(['email' => 'These details do not match an active account.']);
         }
 
+        // Correct password but the account was never activated: no sign-in, offer a new activation link.
+        // (Only revealed after the right password, so it does not disclose which emails are registered.)
+        $pending = User::where('email', $credentials['email'])->first();
+        if ($pending && ! $pending->hasVerifiedEmail()) {
+            return back()->withInput($request->only('email'))
+                ->with('activation_email', $pending->email)
+                ->withErrors(['email' => 'Please activate your account first. We sent an activation link to '.$pending->email.' — check your inbox (and Spam folder).']);
+        }
+
+        Auth::attempt($credentials + ['is_active' => true], $request->boolean('remember'));
         $request->session()->regenerate();
         $user = $request->user();
         $user->forceFill(['last_login_at' => now()])->save();
@@ -58,8 +68,6 @@ class AuthController extends Controller
             'password' => ['required', 'confirmed', PasswordRule::defaults()],
         ], ['phone.regex' => 'Enter a valid phone number, e.g. 0712 345 678.']);
 
-        $guestCart = $request->session()->get(CartService::SESSION_KEY);
-
         // Account + role together: a failure never leaves a half-created account behind
         // (which would block signing up again with the same email). The customer role is
         // created if a fresh server has not been seeded yet.
@@ -70,27 +78,93 @@ class AuthController extends Controller
             return $user;
         });
 
-        // Thank-you email (queued; a mail outage never blocks registration).
+        // Activation email straight away. The customer signs in after clicking the link;
+        // the guest cart stays in this browser session until then.
+        $sent = $this->sendActivation($user);
+
+        return redirect()->route('verification.notice')
+            ->with('activation_email', $user->email)
+            ->with($sent ? 'status' : 'warning', $sent
+                ? 'Account created! We sent an activation link to '.$user->email.'.'
+                : 'Your account was created, but we could not send the activation email right now. Please use “Resend activation link” below in a minute.');
+    }
+
+    /** "Check your email" page shown after registering (and when an activation link has expired). */
+    public function showActivationNotice(Request $request)
+    {
+        return view('auth.verify-email', ['email' => session('activation_email', $request->query('email'))]);
+    }
+
+    /** Sends a fresh activation link. Same answer whatever the email, so it does not reveal accounts. */
+    public function resendActivation(Request $request)
+    {
+        $email = $request->validate(['email' => ['required', 'email', 'max:255']])['email'];
+        $user = User::where('email', $email)->where('is_active', true)->first();
+
+        if ($user && ! $user->hasVerifiedEmail()) {
+            $key = 'activation-mail:'.sha1(mb_strtolower($email));
+            if (! \Illuminate\Support\Facades\RateLimiter::tooManyAttempts($key, 3)) {
+                \Illuminate\Support\Facades\RateLimiter::hit($key, 600);   // at most 3 emails per 10 minutes per address
+                $this->sendActivation($user);
+            }
+        }
+
+        return redirect()->route('verification.notice')->with('activation_email', $email)
+            ->with('status', 'If that account is waiting for activation, a new link is on its way to '.$email.'. Check your inbox and Spam folder.');
+    }
+
+    /** Link from the activation email: activates the account, then the customer signs in. */
+    public function activate(Request $request, string $id, string $hash)
+    {
+        $user = User::find($id);
+
+        if (! $user || ! hash_equals(sha1($user->getEmailForVerification()), $hash)) {
+            return redirect()->route('verification.notice')
+                ->with('warning', 'This activation link is not valid. Enter your email below and we will send you a new one.');
+        }
+
+        if ($user->hasVerifiedEmail()) {
+            return redirect()->route('login')->withInput(['email' => $user->email])
+                ->with('status', 'Your account is already active. Please sign in.');
+        }
+
+        if (! $request->hasValidSignature()) {
+            return redirect()->route('verification.notice')->with('activation_email', $user->email)
+                ->with('warning', 'This activation link has expired. Press “Resend activation link” and we will email you a new one.');
+        }
+
+        $user->markEmailAsVerified();
+        event(new \Illuminate\Auth\Events\Verified($user));
+
+        // Thank-you email (queued; a mail outage never blocks activation).
         try {
             \Illuminate\Support\Facades\Mail::to($user)->queue(new \App\Mail\WelcomeMail($user));
         } catch (\Throwable $e) {
             report($e);
         }
 
-        // Customer Care: new customer (email + dashboard), once per account. Never blocks sign-up.
+        // Customer Care: new (activated) customer — email + dashboard, once per account. Never blocks activation.
         try {
             app(\App\Services\Notifications\NotificationCenter::class)->record('customer.registered', 'user:'.$user->id, subject: $user);
         } catch (\Throwable $e) {
             report($e);
         }
 
-        Auth::login($user);
-        $request->session()->regenerate();
-        $cart->mergeGuestCartInto($user, $guestCart);
-        $request->session()->forget(CartService::SESSION_KEY);
+        return redirect()->route('login')->withInput(['email' => $user->email])
+            ->with('status', 'Your account is activated. Karibu, '.Str::before($user->name, ' ').'! Please sign in.');
+    }
 
-        // Back to where they were going (e.g. checkout) with their cart intact.
-        return redirect()->intended(route('shop.home'))->with('status', 'Welcome to LinCare Supermarket, '.Str::before($user->name, ' ').'!');
+    private function sendActivation(User $user): bool
+    {
+        try {
+            $user->sendEmailVerificationNotification();
+
+            return true;
+        } catch (\Throwable $e) {
+            report($e);
+
+            return false;
+        }
     }
 
     public function logout(Request $request)
@@ -131,7 +205,8 @@ class AuthController extends Controller
         ]);
 
         $status = Password::reset($request->only('email', 'password', 'password_confirmation', 'token'), function (User $user, string $password) {
-            $user->forceFill(['password' => $password, 'remember_token' => Str::random(60)])->save();
+            // Opening the reset link proves the email belongs to them, so it also activates the account.
+            $user->forceFill(['password' => $password, 'remember_token' => Str::random(60), 'email_verified_at' => $user->email_verified_at ?? now()])->save();
             event(new PasswordReset($user));
         });
 

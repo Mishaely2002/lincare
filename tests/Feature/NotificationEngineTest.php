@@ -100,6 +100,10 @@ class NotificationEngineTest extends TestCase
             'name' => 'Baraka Mushi', 'email' => 'baraka@example.test', 'phone' => '0754 111 222',
             'password' => 'Secret-pass-123', 'password_confirmation' => 'Secret-pass-123',
         ])->assertRedirect();
+        // Customer Care hears about the new customer once the account is activated.
+        $this->assertCount(0, $this->dbNotifications($this->care, 'customer.registered'));
+        $this->get(\App\Models\User::where('email', 'baraka@example.test')->firstOrFail()->activationUrl());
+        $this->post(route('login'), ['email' => 'baraka@example.test', 'password' => 'Secret-pass-123'])->assertRedirect();
 
         $registered = $this->dbNotifications($this->care, 'customer.registered');
         $this->assertCount(1, $registered);

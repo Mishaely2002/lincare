@@ -109,9 +109,8 @@ class CheckoutPaymentTest extends TestCase
         $this->post(route('cart.add'), ['product_id' => $product->id, 'quantity' => 1]);
         $this->get(route('checkout'))->assertRedirect(route('login'));
 
-        $this->post(route('register'), [
-            'name' => 'New Buyer', 'email' => 'new@example.test', 'phone' => '0712000111',
-            'password' => 'secret123', 'password_confirmation' => 'secret123',
+        $this->registerActivateAndSignIn([
+            'name' => 'New Buyer', 'email' => 'new@example.test', 'phone' => '0712000111', 'password' => 'secret123',
         ])->assertRedirect(route('checkout'));
         $this->get(route('checkout'))->assertOk()->assertSee($product->name);
     }

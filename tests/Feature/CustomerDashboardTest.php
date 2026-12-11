@@ -55,9 +55,8 @@ class CustomerDashboardTest extends TestCase
         $this->post(route('cart.add'), ['product_id' => $product->id, 'quantity' => 1]);
         $this->get(route('cart.continue'));
 
-        $this->post(route('register'), [
-            'name' => 'Neema Mushi', 'email' => 'neema@example.test', 'phone' => '0712000222',
-            'password' => 'secret123', 'password_confirmation' => 'secret123',
+        $this->registerActivateAndSignIn([
+            'name' => 'Neema Mushi', 'email' => 'neema@example.test', 'phone' => '0712000222', 'password' => 'secret123',
         ])->assertRedirect(route('cart.continue'));
 
         $this->get(route('account.dashboard'))->assertOk()->assertSee('Habari, Neema!')

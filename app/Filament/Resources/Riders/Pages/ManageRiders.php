@@ -32,6 +32,7 @@ class ManageRiders extends ManageRecords
             if (filled($data['password'] ?? null)) {
                 $user->password = $data['password'];
             }
+            $user->email_verified_at ??= now();   // registered by an administrator: active straight away
             $user->save();
             $user->assignRole(Access::RIDER);
 

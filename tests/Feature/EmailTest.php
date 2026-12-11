@@ -15,15 +15,25 @@ use Tests\TestCase;
 
 class EmailTest extends TestCase
 {
-    public function test_registration_queues_a_branded_welcome_email(): void
+    public function test_registration_emails_an_activation_link_and_the_welcome_email_follows_activation(): void
     {
         Mail::fake();
 
         $this->post(route('register'), [
             'name' => 'Asha Mohamed', 'email' => 'asha@example.com', 'phone' => '0712 345 678',
             'password' => 'password123', 'password_confirmation' => 'password123',
-        ])->assertRedirect();
+        ])->assertRedirect(route('verification.notice'));
 
+        $user = User::where('email', 'asha@example.com')->firstOrFail();
+        Mail::assertSent(\App\Mail\AccountActivationMail::class, function ($m) use ($user) {
+            $html = $m->render();
+
+            return $m->hasTo('asha@example.com') && str_contains($html, 'Activate my account')
+                && str_contains($html, e(route('verification.verify', ['id' => $user->id, 'hash' => sha1($user->email)])));
+        });
+        Mail::assertNotQueued(WelcomeMail::class);
+
+        $this->get($user->activationUrl());
         Mail::assertQueued(WelcomeMail::class, fn (WelcomeMail $m) => $m->hasTo('asha@example.com'));
     }
 
