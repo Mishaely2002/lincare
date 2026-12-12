@@ -47,6 +47,9 @@ class CheckoutController extends Controller
             'issues' => $result['issues'],
             'user' => $user,
             'draft' => $draft,
+            // The default saved address's map pin, offered when nothing was shared in this checkout yet.
+            'savedPin' => filled($draft['gps_latitude'] ?? null) ? null
+                : $user?->addresses()->whereNotNull('latitude')->whereNotNull('longitude')->orderByDesc('is_default')->latest('updated_at')->first(),
             'areas' => $areas,
             'areaTree' => $this->areaTree($areas),
             'threshold' => Setting::int('free_delivery_threshold'),

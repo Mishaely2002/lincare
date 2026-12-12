@@ -90,8 +90,10 @@
                             $gpsLat = old('gps_latitude', $draft['gps_latitude'] ?? null);
                             $gpsLng = old('gps_longitude', $draft['gps_longitude'] ?? null);
                             $gpsAcc = old('gps_accuracy', $draft['gps_accuracy'] ?? null);
+                            $savedPin = $savedPin ?? null; $fromSaved = ! is_numeric($gpsLat) && ! old('_token') && $savedPin;
+                            if ($fromSaved) { $gpsLat = $savedPin->latitude; $gpsLng = $savedPin->longitude; }
                         @endphp
-                        <div class="mt-5 rounded-xl border border-line bg-light/40 p-4" data-gps-share data-mode="form"
+                        <div class="mt-5 rounded-xl border border-line bg-light/60 p-4" data-gps-share data-mode="form"
                              @if (is_numeric($gpsLat) && is_numeric($gpsLng)) data-existing="{{ json_encode(['lat' => (float) $gpsLat, 'lng' => (float) $gpsLng, 'accuracy' => is_numeric($gpsAcc) ? (float) $gpsAcc : null]) }}" @endif>
                             <p class="flex items-center gap-2 font-semibold text-deep"><x-lc-icon name="map-pin" class="size-5 text-red" /> Share your exact location <span class="text-xs font-normal text-muted">(optional)</span></p>
                             <p class="mt-1 text-sm text-muted">Helps our rider find you quickly. Your browser asks for permission first; only Customer Care and your assigned rider can see it.</p>
@@ -99,6 +101,7 @@
                                 <button type="button" class="btn btn-outline" data-share-btn>{{ is_numeric($gpsLat) ? 'Update my location' : 'Share my location' }}</button>
                                 @if (is_numeric($gpsLat))<button type="button" class="text-sm font-semibold text-muted hover:text-red" data-share-clear>Remove location</button>@endif
                             </div>
+                            @if ($fromSaved)<p class="mt-2 text-sm text-muted" data-share-saved-note>Pin from your saved address <strong>{{ $savedPin->label }}</strong>. If this order goes somewhere else, tap <em>Update my location</em> there or remove the pin.</p>@endif
                             <p class="lc-gps-status" data-share-status hidden role="status" aria-live="polite"></p>
                             <div class="mt-3" data-share-preview @unless (is_numeric($gpsLat)) hidden @endunless>
                                 <div class="lc-map" data-share-map aria-label="Map preview of your location"></div>

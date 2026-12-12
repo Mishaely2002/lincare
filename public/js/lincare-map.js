@@ -112,6 +112,9 @@
     // ── Customer: share a pin ─────────────────────────────────────
     function initShare(root) {
         var mode = root.getAttribute('data-mode') || 'post';          // post | form
+        // Form mode fills hidden inputs named <prefix>latitude etc. Checkout uses "gps_"; saved addresses use "".
+        var prefix = root.hasAttribute('data-prefix') ? root.getAttribute('data-prefix') : 'gps_';
+        var FIELDS = ['latitude', 'longitude', 'accuracy', 'captured_at'];
         var url = root.getAttribute('data-url');
         var btn = $(root, '[data-share-btn]');
         var status = $(root, '[data-share-status]');
@@ -155,11 +158,11 @@
                 if (saveBtn) { saveBtn.disabled = false; }
                 setStatus(fix.accuracy > (CFG.warnAccuracy || 100)
                     ? 'Location found, but only to about ' + metres(fix.accuracy) + '. For a better pin, try again outdoors — or add a landmark below.'
-                    : 'Location found. Check the pin is right, then ' + (mode === 'form' ? 'continue.' : 'save it.'), fix.accuracy > (CFG.warnAccuracy || 100) ? 'warn' : 'ok');
+                    : 'Location found. Check the pin is right, then ' + (mode === 'form' ? (root.getAttribute('data-done') || 'continue.') : 'save it.'), fix.accuracy > (CFG.warnAccuracy || 100) ? 'warn' : 'ok');
                 show(details, true);
                 if (mode === 'form') {
-                    ['latitude', 'longitude', 'accuracy', 'captured_at'].forEach(function (k) {
-                        var input = root.querySelector('input[name="gps_' + k + '"]');
+                    FIELDS.forEach(function (k) {
+                        var input = root.querySelector('input[name="' + prefix + k + '"]');
                         if (input) { input.value = fix[k]; }
                     });
                     btn.textContent = 'Update my location';
@@ -170,10 +173,25 @@
             }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
         });
 
+        // data-auto: ask for the location as soon as the form opens. The browser shows its own
+        // "Allow / Block" prompt (or fills the pin straight away if already allowed); nothing is
+        // read without that permission. If it was blocked before, explain how to re-enable it.
+        if (root.hasAttribute('data-auto') && !geoUnavailable()) {
+            var autoLocate = function () { btn.click(); };
+            if (navigator.permissions && navigator.permissions.query) {
+                navigator.permissions.query({ name: 'geolocation' }).then(function (p) {
+                    if (p.state === 'denied') { setStatus(geoProblem({ code: 1 }), 'warn'); } else { autoLocate(); }
+                }, autoLocate);
+            } else {
+                autoLocate();
+            }
+        }
+
         var clear = $(root, '[data-share-clear]');
         if (clear) {
             clear.addEventListener('click', function () {
-                root.querySelectorAll('input[name^="gps_"]').forEach(function (i) { i.value = ''; });
+                FIELDS.forEach(function (k) { var i = root.querySelector('input[name="' + prefix + k + '"]'); if (i) { i.value = ''; } });
+                clear.hidden = true;
                 show(preview, false); setStatus('Location removed. You can still deliver with the address above.', 'info');
             });
         }
