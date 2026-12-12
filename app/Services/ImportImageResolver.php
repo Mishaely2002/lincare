@@ -16,12 +16,11 @@ use ZipArchive;
  *    "images" column, or matched automatically by SKU (RICE-5.jpg, RICE-5_2.jpg …);
  *  - https:// links listed in the "images" column.
  *
- * Every image is verified to be a real JPEG/PNG/WebP of at most 4 MB.
+ * Every image is verified to be a real JPEG/PNG/WebP no larger than config lincare.product_images.max_kb.
  * Files inside the ZIP are read in memory; the ZIP is never extracted to disk.
  */
 class ImportImageResolver
 {
-    public const MAX_BYTES = 4 * 1024 * 1024;
     public const MAX_PER_PRODUCT = 8;
     private const EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];
     private const MIME_EXT = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
@@ -30,6 +29,43 @@ class ImportImageResolver
 
     /** @var array<string, string> lower-case basename => entry name inside the ZIP */
     private array $index = [];
+
+    /** Largest photo allowed, in kilobytes (config lincare.product_images.max_kb). */
+    public static function maxKb(): int
+    {
+        return (int) config("lincare.product_images.max_kb", 4096);
+    }
+
+    public static function maxBytes(): int
+    {
+        return self::maxKb() * 1024;
+    }
+
+    /** e.g. "4 MB" or "500 KB". */
+    public static function maxLabel(): string
+    {
+        $kb = self::maxKb();
+
+        return $kb >= 1024 ? rtrim(rtrim(number_format($kb / 1024, 1), "0"), ".")." MB" : $kb." KB";
+    }
+
+    /**
+     * Validation rule for admin photo uploads: the file's actual bytes must decode
+     * as a JPEG, PNG or WebP picture. A script or program renamed to .jpg fails here
+     * whatever name or type the browser claimed.
+     */
+    public static function realImageRule(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail): void {
+            if (! $value instanceof \Illuminate\Http\UploadedFile) {
+                return;
+            }
+            $info = @getimagesize($value->getRealPath());
+            if (! $info || ! isset(self::MIME_EXT[$info['mime'] ?? '']) || $info[0] < 1 || $info[1] < 1) {
+                $fail('"'.$value->getClientOriginalName().'" is not a real JPG, PNG or WebP picture.');
+            }
+        };
+    }
 
     public function __construct(?string $zipAbsolutePath = null)
     {
@@ -140,8 +176,8 @@ class ImportImageResolver
     {
         $bytes = self::isUrl($token) ? $this->download($token) : $this->fromZip($token);
 
-        if (strlen($bytes) > self::MAX_BYTES) {
-            throw new RuntimeException("Image \"{$token}\" is larger than 4 MB.");
+        if (strlen($bytes) > self::maxBytes()) {
+            throw new RuntimeException("Image \"{$token}\" is larger than ".self::maxLabel().".");
         }
         $info = @getimagesizefromstring($bytes);
         $ext = $info ? (self::MIME_EXT[$info['mime']] ?? null) : null;
@@ -173,8 +209,8 @@ class ImportImageResolver
             throw new RuntimeException("Image \"{$token}\" was not found in the uploaded ZIP.");
         }
         $stat = $this->zip->statName($entry);
-        if ($stat && $stat['size'] > self::MAX_BYTES) {
-            throw new RuntimeException("Image \"{$token}\" is larger than 4 MB.");
+        if ($stat && $stat['size'] > self::maxBytes()) {
+            throw new RuntimeException("Image \"{$token}\" is larger than ".self::maxLabel().".");
         }
         $bytes = $this->zip->getFromName($entry);
         if ($bytes === false) {
@@ -202,8 +238,8 @@ class ImportImageResolver
         if (! $response->successful()) {
             throw new RuntimeException("Image link \"{$url}\" could not be downloaded (HTTP {$response->status()}).");
         }
-        if ((int) $response->header('Content-Length') > self::MAX_BYTES) {
-            throw new RuntimeException("Image link \"{$url}\" is larger than 4 MB.");
+        if ((int) $response->header('Content-Length') > self::maxBytes()) {
+            throw new RuntimeException("Image link \"{$url}\" is larger than ".self::maxLabel().".");
         }
 
         return $response->body();

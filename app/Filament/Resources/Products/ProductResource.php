@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Products;
 
+use App\Services\ImportImageResolver;
 use App\Filament\Resources\Products\Pages\CreateProduct;
 use App\Filament\Resources\Products\Pages\EditProduct;
 use App\Filament\Resources\Products\Pages\ListProducts;
@@ -98,7 +99,7 @@ class ProductResource extends Resource
                         KeyValue::make('attributes')->hiddenLabel()->keyLabel('Specification')->valueLabel('Value')
                             ->addActionLabel('Add specification')->reorderable(),
                     ]),
-                    Section::make('Images')->description('The first image is the main product photo. Drag to reorder. JPG, PNG or WebP up to 4 MB.')->schema([
+                    Section::make('Images')->description(fn () => 'The first image is the main product photo. Drag to reorder. JPG, PNG or WebP up to '.ImportImageResolver::maxLabel().'.')->schema([
                         Repeater::make('images')->relationship()->hiddenLabel()
                             ->orderColumn('sort_order')->reorderable()->collapsible()
                             ->grid(2)->defaultItems(0)->addActionLabel('Add image')
@@ -106,7 +107,8 @@ class ProductResource extends Resource
                                 FileUpload::make('path')->hiddenLabel()->image()->required()
                                     ->disk('public')->directory('products')->visibility('public')
                                     ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
-                                    ->maxSize(4096)->imageEditor(),
+                                    ->maxSize(fn () => ImportImageResolver::maxKb())->imageEditor()
+                                    ->rule(fn (): \Closure => ImportImageResolver::realImageRule()),
                                 TextInput::make('alt')->label('Alt text')->maxLength(255)->placeholder('Describe the image'),
                             ]),
                     ]),
@@ -152,14 +154,14 @@ class ProductResource extends Resource
      * Quick photo manager opened by clicking a product's photo in the list:
      * upload, reorder (first = main photo) and remove images without leaving the table.
      */
-    public static function photosAction(): Action
+    public static function photosAction(string $name = 'photos'): Action
     {
-        return Action::make('photos')
-            ->label('Photos')
+        return Action::make($name)
+            ->label(fn (Product $record) => $record->images->isEmpty() ? 'Add photo' : 'Photos')
             ->icon(Heroicon::OutlinedPhoto)
             ->visible(fn (Product $record) => self::userCan('products.manage') && ! $record->trashed())
             ->modalHeading(fn (Product $record) => 'Photos — '.$record->name)
-            ->modalDescription('Drag to reorder; the first photo is the main one. JPG, PNG or WebP, up to 4 MB each, max 8.')
+            ->modalDescription(fn () => 'Upload, change or remove photos. Drag to reorder; the first photo is the main one. JPG, PNG or WebP, up to '.ImportImageResolver::maxLabel().' each, max '.ImportImageResolver::MAX_PER_PRODUCT.'.')
             ->modalSubmitActionLabel('Save photos')
             ->fillForm(fn (Product $record) => ['photos' => $record->images()->pluck('path')->all()])
             ->schema([
@@ -167,19 +169,30 @@ class ProductResource extends Resource
                     ->image()->imageEditor()->panelLayout('grid')
                     ->disk('public')->directory('products')->visibility('public')
                     ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
-                    ->maxSize(4096)->maxFiles(8),
+                    ->maxSize(fn () => ImportImageResolver::maxKb())->maxFiles(ImportImageResolver::MAX_PER_PRODUCT)
+                    ->rule(fn (): \Closure => ImportImageResolver::realImageRule()),
             ])
             ->action(function (Product $record, array $data) {
                 $paths = array_values($data['photos'] ?? []);
-                $before = $record->images()->count();
+                $oldPaths = $record->images()->pluck('path')->all();
+                $before = count($oldPaths);
 
-                \Illuminate\Support\Facades\DB::transaction(function () use ($record, $paths) {
-                    // Removed photos: deleting the record also deletes the stored file.
-                    $record->images()->whereNotIn('path', $paths ?: [''])->get()->each->delete();
-                    foreach ($paths as $i => $path) {
-                        $record->images()->updateOrCreate(['path' => $path], ['sort_order' => $i, 'alt' => $record->name]);
-                    }
-                });
+                try {
+                    \Illuminate\Support\Facades\DB::transaction(function () use ($record, $paths) {
+                        // Removed or replaced photos: their files are deleted only after this commits.
+                        $record->images()->whereNotIn('path', $paths ?: [''])->get()->each->delete();
+                        foreach ($paths as $i => $path) {
+                            $record->images()->updateOrCreate(['path' => $path], ['sort_order' => $i, 'alt' => $record->name]);
+                        }
+                    });
+                } catch (\Throwable $e) {
+                    // Nothing changed in the database: keep the old photos, discard the new uploads.
+                    \Illuminate\Support\Facades\Storage::disk('public')->delete(array_values(array_diff($paths, $oldPaths)));
+                    report($e);
+                    Notification::make()->danger()->title('Photos not saved')->body('The current photos were kept. Please try again.')->send();
+
+                    return;
+                }
 
                 \App\Services\AuditLogger::log('product.photos_updated', $record, ['images' => $before], ['images' => count($paths)]);
                 Notification::make()->success()->title('Photos saved')->body(count($paths).' photo(s) for '.$record->name)->send();
@@ -223,6 +236,7 @@ class ProductResource extends Resource
             ])
             ->recordActions([
                 EditAction::make(),
+                self::photosAction('managePhotos'),
                 Action::make('publish')->icon(Heroicon::OutlinedEye)->color('success')
                     ->visible(fn (Product $r) => $r->status !== 'published' && ! $r->trashed() && self::userCan('products.publish'))
                     ->action(function (Product $r) {

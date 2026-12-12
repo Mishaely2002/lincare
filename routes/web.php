@@ -139,3 +139,18 @@ Route::get('/staff/orders/{order}/location', [DeliveryLocationController::class,
     ->middleware(['auth', 'throttle:gps-feed'])->name('staff.orders.location');
 Route::get('/staff/emails/{log}/preview', \App\Http\Controllers\Admin\EmailPreviewController::class)
     ->middleware(['auth', 'can:settings.manage'])->whereNumber('log')->name('emails.preview');
+
+// Product, category and promotion pictures when the host cannot create the
+// public/storage symbolic link. With the link in place the web server serves the
+// files directly and this route is never reached. Images from storage/app/public only;
+// no session or cookies are needed to fetch a picture.
+Route::get('storage/{path}', \App\Http\Controllers\PublicStorageController::class)
+    ->where('path', '.*')
+    ->withoutMiddleware([
+        \Illuminate\Cookie\Middleware\EncryptCookies::class,
+        \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
+        \Illuminate\Session\Middleware\StartSession::class,
+        \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+        \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+    ])
+    ->name('storage.public');

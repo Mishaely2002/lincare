@@ -52,7 +52,8 @@ class CategoryResource extends Resource
                 ->helperText('Leave blank to generate from the name.'),
             Textarea::make('description')->rows(2)->columnSpanFull(),
             FileUpload::make('image_path')->label('Image')->image()->disk('public')->directory('categories')
-                ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(2048),
+                ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(2048)
+                ->rule(fn (): \Closure => \App\Services\ImportImageResolver::realImageRule()),
             TextInput::make('sort_order')->integer()->default(0)->helperText('Lower numbers appear first.'),
             Toggle::make('is_active')->label('Visible to customers')->default(true),
         ]);

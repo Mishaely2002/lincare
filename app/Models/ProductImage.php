@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class ProductImage extends Model
@@ -12,10 +13,17 @@ class ProductImage extends Model
 
     protected static function booted(): void
     {
-        // Remove the stored file when the image record is deleted.
+        // Remove the stored file when the image record is deleted, but only once the
+        // deletion is committed: if the surrounding save fails and rolls back, the
+        // record comes back and its file must still be there.
         static::deleted(function (ProductImage $image) {
-            if ($image->path && ! static::where('path', $image->path)->exists()) {
-                Storage::disk('public')->delete($image->path);
+            $path = $image->path;
+            if ($path) {
+                DB::afterCommit(function () use ($path) {
+                    if (! static::where('path', $path)->exists()) {
+                        Storage::disk('public')->delete($path);
+                    }
+                });
             }
         });
     }

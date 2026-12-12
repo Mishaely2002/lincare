@@ -82,7 +82,7 @@ class ListProductImports extends ListRecords
                         ->helperText(fn () => 'This server accepts files up to '.self::uploadLimitLabel().'.')
                         ->getUploadedFileNameForStorageUsing(fn (TemporaryUploadedFile $file) => now()->format('Ymd_His').'_'.str()->random(6).'.'.strtolower($file->getClientOriginalExtension())),
                     FileUpload::make('images_zip')->label('Product photos (optional ZIP)')
-                        ->helperText(fn () => 'Name each photo after its SKU — e.g. RICE-5.jpg, RICE-5_2.jpg — and they are attached automatically. Or list filenames / https links in an "images" column. JPG, PNG or WebP, up to 4 MB each. ZIP up to '.self::uploadLimitLabel(102400).' on this server.')
+                        ->helperText(fn () => 'Name each photo after its SKU — e.g. RICE-5.jpg, RICE-5_2.jpg — and they are attached automatically. Or list filenames / https links in an "images" column. JPG, PNG or WebP, up to '.\App\Services\ImportImageResolver::maxLabel().' each. Products that already have photos keep them. ZIP up to '.self::uploadLimitLabel(102400).' on this server.')
                         ->disk('local')->directory('imports/images')->visibility('private')
                         ->acceptedFileTypes(self::ZIP_TYPES)
                         ->maxSize(self::uploadLimitKb(102400))->storeFileNamesIn('images_zip_filename')

@@ -33,7 +33,9 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Private files are never served over the web. /storage/... belongs to the
+            // public disk (symlink, or PublicStorageController when links are not allowed).
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

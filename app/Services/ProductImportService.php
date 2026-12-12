@@ -48,7 +48,7 @@ class ProductImportService
         'tags' => 'Optional. Search tags separated by | e.g. rice|mchele|basmati.',
         'opening_stock' => 'Optional, new products only. Initial quantity on hand.',
         'low_stock_threshold' => 'Optional. Quantity at which a low-stock alert is raised.',
-        'images' => 'Optional. Image filenames from the uploaded ZIP and/or https:// links, separated by | (first = main photo). Leave blank to keep current images; if a ZIP is uploaded, photos named after the SKU (SKU.jpg, SKU_2.jpg …) are used automatically.',
+        'images' => 'Optional. Image filenames from the uploaded ZIP and/or https:// links, separated by | (first = main photo). Only used for new products and products without photos: existing photos are never replaced by an import. If a ZIP is uploaded, photos named after the SKU (SKU.jpg, SKU_2.jpg …) are used automatically.',
     ];
 
     private ?ImportImageResolver $images = null;
@@ -339,6 +339,12 @@ class ProductImportService
             if ($same) {
                 $imageTokens = [];
             }
+        }
+        // An import never replaces photos a product already has: those are managed
+        // one product at a time from Products → Photos. Photo-less products still get them.
+        if ($imageTokens && $existing && ($current = $existing->images()->count()) > 0) {
+            $warnings[] = "Photos kept: this product already has {$current} photo(s). To change them, use Products → Photos.";
+            $imageTokens = [];
         }
         if ($imageTokens) {
             $errors = array_merge($errors, $this->images->check($imageTokens));

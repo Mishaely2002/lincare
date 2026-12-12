@@ -1,0 +1,14 @@
+# Uploaded pictures live here (served at /storage). Nothing in this folder may
+# ever run as a program, whatever its name: refuse scripts and listings.
+<FilesMatch "(?i)\.(php\d?|phtml|phar|pht|pl|py|cgi|sh|asp|aspx|jsp|shtml|htaccess|htpasswd|ini|env)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+<IfModule mod_autoindex.c>
+    Options -Indexes
+</IfModule>

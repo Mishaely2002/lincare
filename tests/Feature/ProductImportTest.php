@@ -226,29 +226,41 @@ class ProductImportTest extends TestCase
         $this->assertStringContainsString('no images ZIP was uploaded', implode(' ', $import->rows()->first()->errors));
     }
 
-    public function test_update_replaces_images_and_reimporting_export_urls_is_not_a_change(): void
+    public function test_import_never_replaces_existing_photos_but_fills_products_without_photos(): void
     {
         Storage::fake('public');
         $admin = $this->userWithRole(Access::PRODUCT_MANAGER);
-        $product = Product::factory()->create(['sku' => 'R-1']);
+        $withPhoto = Product::factory()->create(['sku' => 'R-1', 'price' => 1000]);
         Storage::disk('public')->put('products/old.jpg', $this->jpeg());
-        $product->images()->create(['path' => 'products/old.jpg']);
+        $withPhoto->images()->create(['path' => 'products/old.jpg']);
+        $noPhoto = Product::factory()->create(['sku' => 'R-2']);
 
-        $import = $this->makeImport("sku,images\nR-1,\n", 'update', $admin);
-        $import->update(['images_zip_path' => $this->makeZip(['R-1.jpg' => $this->jpeg()])]);
+        // Updated CSV data (new price) with a ZIP holding photos for both SKUs, and an explicit list for R-1.
+        $import = $this->makeImport("sku,price,images\nR-1,1200,R-1.jpg\nR-2,,\n", 'update', $admin);
+        $import->update(['images_zip_path' => $this->makeZip(['R-1.jpg' => $this->jpeg(), 'R-2.jpg' => $this->jpeg()])]);
         $this->service->validate($import->fresh());
-        $this->assertSame('1 current image(s)', $import->rows()->first()->changes['images']['from']);
+        $row1 = $import->rows()->where('row_number', 2)->first();
+        $this->assertArrayNotHasKey('images', $row1->changes);
+        $this->assertStringContainsString('Photos kept', implode(' ', $row1->warnings));
+        $this->assertSame('0 current image(s)', $import->rows()->where('row_number', 3)->first()->changes['images']['from']);
         $this->service->commit($import->fresh(), $admin);
 
-        $product->refresh();
-        $this->assertCount(1, $product->images);
-        $this->assertNotSame('products/old.jpg', $product->images[0]->path);
-        Storage::disk('public')->assertMissing('products/old.jpg');
-        $this->assertDatabaseHas('audit_logs', ['action' => 'product.images_imported', 'auditable_id' => $product->id]);
+        // R-1: data updated, photo untouched.
+        $withPhoto->refresh();
+        $this->assertSame(1200, (int) $withPhoto->price);
+        $this->assertSame(['products/old.jpg'], $withPhoto->images->pluck('path')->all());
+        Storage::disk('public')->assertExists('products/old.jpg');
+        // R-2 had no photo: it gets the one from the ZIP.
+        $noPhoto->refresh();
+        $this->assertCount(1, $noPhoto->images);
+        Storage::disk('public')->assertExists($noPhoto->images[0]->path);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'product.images_imported', 'auditable_id' => $noPhoto->id]);
+
+        $product = $noPhoto;
 
         // Exported image URLs fed back in are recognised as "no change".
         $urls = $product->images->map->url->implode('|');
-        $again = $this->makeImport("sku,images\nR-1,{$urls}\n", 'update', $admin);
+        $again = $this->makeImport("sku,images\nR-2,{$urls}\n", 'update', $admin);
         $this->service->validate($again);
         $this->assertSame('skip', $again->rows()->first()->action);
     }

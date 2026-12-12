@@ -3,6 +3,21 @@
     'use strict';
 
     const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+    // A product or category photo whose file is missing on the server shows the
+    // standard placeholder instead of a broken-image icon. (Capture phase: image
+    // load errors do not bubble.)
+    const PHOTO_PLACEHOLDER = new URL('../images/product-placeholder.svg', document.currentScript?.src || location.href).href;
+    const usePlaceholder = (img) => {
+        if (!(img instanceof HTMLImageElement) || img.dataset.photoFallback) return;
+        if (!/\/storage\//.test(img.currentSrc || img.src)) return;
+        img.dataset.photoFallback = '1';
+        img.removeAttribute('srcset');
+        img.src = PHOTO_PLACEHOLDER;
+    };
+    document.addEventListener('error', (e) => usePlaceholder(e.target), true);
+    // Photos that already failed before this deferred script ran.
+    $$('img').forEach((img) => { if (img.complete && img.naturalWidth === 0 && img.getAttribute('src')) usePlaceholder(img); });
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
     // Toggle panels (mobile menu).
