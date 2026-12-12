@@ -14,7 +14,6 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use UnitEnum;
 
-/** History of daily management reports (one stored snapshot per Tanzania business day). */
 class DailyReportResource extends Resource
 {
     protected static ?string $model = DailyReport::class;

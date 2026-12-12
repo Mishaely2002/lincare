@@ -29,6 +29,5 @@ return new class extends Migration
 
     public function down(): void
     {
-        // The removed delivery feature cannot be recreated by this rollback migration.
     }
 };

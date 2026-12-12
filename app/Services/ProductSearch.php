@@ -8,22 +8,12 @@ use App\Models\SearchSynonym;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Laravel\Scout\EngineManager;
 use Meilisearch\Contracts\SimilarDocumentsQuery;
 use Throwable;
 
-/**
- * Customer product search.
- *
- * Uses Meilisearch (typo tolerance, synonyms, stop words, business ranking,
- * optional hybrid/semantic search) when configured and reachable. Results are
- * always re-loaded from MySQL, so prices, stock and visibility shown come from
- * the authoritative database. If Meilisearch is unavailable the service falls
- * back to a MySQL search with synonym expansion and the same filters/sorts.
- */
 class ProductSearch
 {
     public const SORTS = [
@@ -38,29 +28,20 @@ class ProductSearch
         'name' => 'Name A–Z',
     ];
 
-    /** Which engine served the last query: "meilisearch" or "database". */
     public string $engineUsed = 'database';
 
-    /** Whether the last Meilisearch query blended in semantic (AI) matching. */
     public bool $semanticUsed = false;
 
-    /** @var array<int, int> category id => number of matching products */
     public array $categoryCounts = [];
 
-    /** @var array{brand: array<string,int>, unit: array<string,int>, on_sale: int, in_stock: int} */
     public array $facets = ['brand' => [], 'unit' => [], 'on_sale' => 0, 'in_stock' => 0];
 
-    /** @var array{min: ?int, max: ?int} price range of the matching products */
     public array $priceStats = ['min' => null, 'max' => null];
 
-    /** @var array<int, string> product id => name with <mark> tags (HTML-escaped) */
     public array $highlights = [];
 
     public function __construct(private ?EngineManager $engines = null) {}
 
-    /**
-     * @param  array{category?: ?Category, min_price?: ?int, max_price?: ?int, in_stock?: bool, brand?: ?string, unit?: ?string, on_sale?: bool}  $filters
-     */
     public function search(?string $query, array $filters = [], string $sort = 'relevance', int $perPage = 24): LengthAwarePaginator
     {
         $query = trim((string) $query);
@@ -82,13 +63,6 @@ class ProductSearch
         return $this->applySort($builder, $sort)->paginate($perPage)->withQueryString();
     }
 
-    /**
-     * Instant search for the header autocomplete: matching products (with the
-     * matched words highlighted), matching categories, and the total count.
-     * With fewer than 2 characters it returns popular searches instead.
-     *
-     * @return array{results: list<array>, categories: list<array>, total: int, popular: list<string>}
-     */
     public function suggest(string $query, int $limit = 6): array
     {
         $query = trim($query);
@@ -103,7 +77,7 @@ class ProductSearch
         if ($this->meiliEnabled()) {
             try {
                 $raw = $this->index()->search($query, [
-                    'limit' => $limit * 2,           // a few spare in case some are hidden in MySQL
+                    'limit' => $limit * 2,
                     'attributesToRetrieve' => ['id', 'name'],
                     'attributesToHighlight' => ['name'],
                     'highlightPreTag' => '[[',
@@ -115,7 +89,6 @@ class ProductSearch
                 foreach ($raw['hits'] ?? [] as $hit) {
                     $highlights[$hit['id']] = $hit['_formatted']['name'] ?? null;
                 }
-                // MySQL is authoritative: re-check visibility and take current prices/images.
                 $products = Product::visible()->whereIn('id', $ids)->with(['images', 'unit', 'inventory'])->get()
                     ->sortBy(fn ($p) => array_search($p->id, $ids))->take($limit)->values();
                 $this->engineUsed = 'meilisearch';
@@ -159,13 +132,6 @@ class ProductSearch
         ];
     }
 
-    /**
-     * Products similar to the given one. Uses AI embeddings when semantic
-     * search is enabled, otherwise keyword similarity (name, brand, tags)
-     * within the same category tree, and finally the same category in MySQL.
-     *
-     * @return Collection<int, Product>
-     */
     public function similar(Product $product, int $limit = 4, bool $inStockOnly = false): Collection
     {
         $ids = [];
@@ -223,13 +189,6 @@ class ProductSearch
         return $found->take($limit)->values();
     }
 
-    /**
-     * AI "closest matches" for a search that found nothing by keyword
-     * (e.g. "something to wash clothes" → laundry soap). Empty when semantic
-     * search is off or Meilisearch is unavailable.
-     *
-     * @return Collection<int, Product>
-     */
     public function aiMatches(string $query, int $limit = 8): Collection
     {
         $query = trim($query);
@@ -245,8 +204,6 @@ class ProductSearch
                 'attributesToRetrieve' => ['id'],
             ])->getHits();
 
-            // Small embedding models score everything fairly high, so only trust a clearly
-            // confident best match, and keep just the products scoring close to it.
             $top = (float) ($hits[0]['_rankingScore'] ?? 0);
             if ($top < SearchSettings::semanticMinScore()) {
                 return collect();
@@ -264,13 +221,10 @@ class ProductSearch
         }
     }
 
-    /** In-stock alternatives for a product that is sold out. */
     public function alternatives(Product $product, int $limit = 4): Collection
     {
         return $this->similar($product, $limit, inStockOnly: true);
     }
-
-    // ── Meilisearch ───────────────────────────────────────────
 
     private function meiliEnabled(): bool
     {
@@ -319,7 +273,6 @@ class ProductSearch
             default => [],
         };
 
-        // Hybrid (keyword + semantic) only in "hybrid" mode and for relevance ordering; explicit sorts stay keyword-based.
         $hybrid = SearchSettings::hybridEverywhere() && $sort === 'relevance';
 
         $run = function (bool $useHybrid) use ($query, $meiliFilters, $sortRule, $perPage) {
@@ -332,11 +285,10 @@ class ProductSearch
                 }
                 if ($useHybrid) {
                     $options['hybrid'] = ['embedder' => SearchSettings::EMBEDDER, 'semanticRatio' => SearchSettings::semanticRatio()];
-                    // Semantic search always finds "something"; drop weak matches.
                     $options['rankingScoreThreshold'] = SearchSettings::semanticMinScore();
                 }
                 $options['facets'] = ['category_ids', 'brand', 'unit', 'on_sale', 'in_stock', 'price'];
-                $options['attributesToRetrieve'] = ['id', 'name'];   // the rest comes from MySQL
+                $options['attributesToRetrieve'] = ['id', 'name'];
                 $options['attributesToHighlight'] = ['name'];
                 $options['highlightPreTag'] = '[[';
                 $options['highlightPostTag'] = ']]';
@@ -361,7 +313,6 @@ class ProductSearch
             if (! $hybrid) {
                 throw $e;
             }
-            // Embedder still downloading/indexing, or misconfigured: keyword search still works.
             Log::info('Hybrid search unavailable, using keyword search', ['error' => $e->getMessage()]);
             $this->highlights = [];
             $result = $run(false);
@@ -395,13 +346,10 @@ class ProductSearch
         return '"'.str_replace(['\\', '"'], ['\\\\', '\\"'], $value).'"';
     }
 
-    /** Escape the name, then turn Meilisearch's [[…]] markers into <mark> tags. */
     private function highlightHtml(?string $formatted, string $fallback): string
     {
         return str_replace(['[[', ']]'], ['<mark>', '</mark>'], e($formatted ?? $fallback));
     }
-
-    // ── MySQL fallback ────────────────────────────────────────
 
     private function databaseQuery(string $query, array $filters): Builder
     {
@@ -411,7 +359,6 @@ class ProductSearch
             $synonyms = SearchSynonym::map();
             $lowerQuery = Str::lower($query);
 
-            // Multi-word synonyms (e.g. "mafuta ya kupikia" ↔ "cooking oil") match on the whole phrase first.
             $phraseAlternatives = $synonyms[$lowerQuery] ?? [];
             $stop = array_map('mb_strtolower', (array) SearchSettings::get('stop_words'));
             $tokens = $phraseAlternatives ? [] : array_values(array_diff(array_filter(preg_split('/\s+/', $lowerQuery)), $stop));
@@ -459,7 +406,6 @@ class ProductSearch
         return $builder;
     }
 
-    /** Facet counts and price range for the MySQL path (same shape as Meilisearch's). */
     private function databaseFacets(Builder $builder): void
     {
         try {
@@ -480,7 +426,6 @@ class ProductSearch
         }
     }
 
-    /** OR-match a set of terms across the searchable columns. */
     private function matchAny(Builder $q, array $terms): void
     {
         foreach (array_unique($terms) as $term) {

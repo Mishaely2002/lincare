@@ -5,7 +5,6 @@
 @source '../../public/js/app.js';
 @source '../../app/**/*.php';
 
-/* LinCare brand tokens (PROJECT.md §3.2). Blue dominant, red for emphasis. */
 @theme {
     --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
 
@@ -79,13 +78,10 @@
 
     .skeleton { @apply animate-pulse rounded bg-line/70; }
 
-    /* Search highlight in autocomplete */
     #search-suggestions mark { @apply rounded-sm bg-brand-100 px-0.5 text-brand; }
 
-    /* Zoom lens cursor */
     [data-stage] { cursor: crosshair; }
     [data-stage][data-zoom] { cursor: zoom-in; }
 
-    /* Gallery fullscreen improvements */
     [data-fs-stage] { touch-action: none; }
 }

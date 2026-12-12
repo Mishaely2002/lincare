@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
-/** A ward / service area we deliver to (Admin → Delivery areas). */
 class DeliveryArea extends Model
 {
     protected $attributes = ['region' => 'Dar es Salaam', 'is_active' => true, 'free_delivery_eligible' => true, 'sort_order' => 0];
@@ -37,7 +36,6 @@ class DeliveryArea extends Model
         return "{$this->ward}, {$this->district}, {$this->region}";
     }
 
-    /** Fee for this area before the free-delivery rule is applied. */
     public function baseFee(): int
     {
         return $this->delivery_fee ?? Setting::int('default_delivery_fee');

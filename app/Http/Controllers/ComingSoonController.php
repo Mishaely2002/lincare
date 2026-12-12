@@ -6,7 +6,6 @@ use Illuminate\View\View;
 
 class ComingSoonController extends Controller
 {
-    /** "Under Development" page for a service listed in config/coming_soon.php. */
     public function __invoke(string $service): View
     {
         $details = config("coming_soon.{$service}");

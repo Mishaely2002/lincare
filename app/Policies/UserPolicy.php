@@ -10,7 +10,7 @@ class UserPolicy extends PermissionPolicy
 {
     protected ?string $view = 'users.manage';
     protected ?string $manage = 'users.manage';
-    protected ?string $delete = null; // deactivate instead of deleting accounts
+    protected ?string $delete = null;
 
     public function update(User $user, Model $model): bool
     {
@@ -18,7 +18,6 @@ class UserPolicy extends PermissionPolicy
             return false;
         }
 
-        // Only a super administrator may edit another super administrator.
         return ! $model->hasRole(Access::SUPER_ADMIN) || $user->hasRole(Access::SUPER_ADMIN);
     }
 }

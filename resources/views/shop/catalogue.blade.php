@@ -6,7 +6,6 @@
     $baseUrl = $category ? route('shop.category', $category->slug) : route('shop.catalogue');
     $brand = $filters['brand'] ?? null;
     $unit = $filters['unit'] ?? null;
-    // URL of the current listing with one filter changed (null removes it).
     $with = fn (array $change) => $baseUrl.'?'.http_build_query(array_filter(array_merge(
         \Illuminate\Support\Arr::only($filters, ['q', 'sort', 'min_price', 'max_price', 'in_stock', 'on_sale', 'brand', 'unit']),
         $change
@@ -32,7 +31,6 @@
             @if ($category?->name_sw)<p class="mt-1 text-muted">{{ $category->name_sw }}</p>@endif
             <p class="mt-1 text-sm text-muted" aria-live="polite">{{ number_format($products->total()) }} {{ Str::plural('product', $products->total()) }}</p>
         </div>
-        {{-- Sort is also available here on small screens, above the results. --}}
         <form method="GET" action="{{ $baseUrl }}" class="lc-sort-top" aria-label="Sort products">
             @foreach (\Illuminate\Support\Arr::only($filters, ['q', 'min_price', 'max_price', 'in_stock', 'on_sale', 'brand', 'unit']) as $k => $v)
                 @if (filled($v))<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endif
@@ -54,7 +52,6 @@
         </ul>
     @endif
 
-    {{-- Active filters as removable chips --}}
     @if ($activeCount)
         <ul class="lc-chips mt-5" aria-label="Active filters">
             @if ($brand)<li><a href="{{ $with(['brand' => null]) }}" class="lc-chip">Brand: {{ $brand }} <span aria-hidden="true">×</span><span class="sr-only">remove</span></a></li>@endif
@@ -69,9 +66,7 @@
     @endif
 
     <div class="mt-6 grid gap-6 lg:grid-cols-[240px_1fr]">
-        {{-- Filters --}}
         <aside class="space-y-4 lg:sticky lg:top-44 lg:self-start">
-            {{-- Open by default (works without JS); app.js folds it on phones when no filter is active. --}}
             <details class="lc-filters card" open data-fold-mobile="{{ $activeCount ? 0 : 1 }}">
                 <summary class="lc-filters__toggle lg:hidden"><x-lc-icon name="filter" class="size-4" /> Filters @if ($activeCount)<span class="badge-brand badge">{{ $activeCount }}</span>@endif</summary>
                 <div class="lc-filters__body space-y-5 p-5">
@@ -160,7 +155,6 @@
             </details>
         </aside>
 
-        {{-- Results --}}
         <div>
             @if ($products->isEmpty())
                 <div class="card flex flex-col items-center px-6 py-14 text-center">

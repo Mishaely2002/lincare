@@ -2,7 +2,6 @@
 
 namespace App\Support;
 
-/** LinCare Supermarket's official category list (code => name, Swahili name, examples). */
 final class CatalogueCategories
 {
     public const LIST = [
@@ -22,7 +21,6 @@ final class CatalogueCategories
         'ELE' => ['Electronics & Accessories', 'Vifaa vya Kielektroniki', 'Headphones, game controllers'],
     ];
 
-    /** Old (pre-December 2026) category names → new code, used once to move products. */
     public const LEGACY_MAP = [
         'Beverages' => 'BEV', 'Soft Drinks' => 'BEV', 'Water' => 'BEV', 'Juice' => 'BEV',
         'Tea & Coffee' => 'TEA',
@@ -33,7 +31,6 @@ final class CatalogueCategories
         'Cooking Essentials' => 'PAN', 'Cooking Oil' => 'PAN', 'Sugar' => 'PAN', 'Salt' => 'PAN', 'Spices' => 'PAN',
         'Grains & Cereals' => 'PAN', 'Rice' => 'PAN', 'Maize Flour' => 'PAN', 'Whole Maize Flour' => 'PAN',
         'Wheat Flour' => 'PAN', 'Beans & Pulses' => 'PAN',
-        // Fresh produce has no own category in the official list: filed under Cooking & Pantry.
         'Vegetables' => 'PAN', 'Fruits' => 'PAN', 'Frozen Foods' => 'MEA',
     ];
 }

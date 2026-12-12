@@ -13,7 +13,6 @@ use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 use RuntimeException;
 
-/** Consolidated daily management report, rendered from the stored snapshot. */
 class DailyBusinessReportMail extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels, TracksEmailLog;

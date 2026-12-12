@@ -14,7 +14,6 @@
 
 @section('content')
 <section class="lc-cs" aria-labelledby="cs-title">
-    {{-- Shared gear shape and colours for the illustrations below. --}}
     <svg class="lc-cs__defs" width="0" height="0" aria-hidden="true" focusable="false">
         <defs>
             <linearGradient id="cs-blue" x1="0" y1="0" x2="1" y2="1">
@@ -38,7 +37,6 @@
         </defs>
     </svg>
 
-    {{-- Decorative background --}}
     <div class="lc-cs__bg" aria-hidden="true">
         <svg class="lc-cs__bg-gear lc-cs__bg-gear--left" viewBox="-50 -50 100 100"><use href="#cs-gear" x="-50" y="-50" width="100" height="100" fill="url(#cs-pale)" /></svg>
         <svg class="lc-cs__bg-gear lc-cs__bg-gear--right" viewBox="-50 -50 100 100"><use href="#cs-gear" x="-50" y="-50" width="100" height="100" fill="url(#cs-pale)" /></svg>
@@ -50,7 +48,6 @@
     </div>
 
     <div class="container-site lc-cs__inner">
-        {{-- Brand --}}
         <div class="lc-cs__brand">
             <span class="lc-cs__rule" aria-hidden="true"></span>
             <div class="lc-cs__brand-mark">
@@ -63,13 +60,11 @@
             <span class="lc-cs__rule" aria-hidden="true"></span>
         </div>
 
-        {{-- Service --}}
         <p class="lc-cs__service">
             <span class="lc-cs__service-icon"><x-lc-icon :name="$service['icon']" /></span>
             {{ $service['title'] }}
         </p>
 
-        {{-- Gears + headline --}}
         <div class="lc-cs__stage">
             <div class="lc-cs__gears" aria-hidden="true">
                 <svg class="lc-cs__gear lc-cs__gear--a" viewBox="-50 -50 100 100"><use href="#cs-gear" x="-50" y="-50" width="100" height="100" fill="url(#cs-blue)" /></svg>

@@ -150,10 +150,6 @@ class ProductResource extends Resource
         ]);
     }
 
-    /**
-     * Quick photo manager opened by clicking a product's photo in the list:
-     * upload, reorder (first = main photo) and remove images without leaving the table.
-     */
     public static function photosAction(string $name = 'photos'): Action
     {
         return Action::make($name)
@@ -179,14 +175,12 @@ class ProductResource extends Resource
 
                 try {
                     \Illuminate\Support\Facades\DB::transaction(function () use ($record, $paths) {
-                        // Removed or replaced photos: their files are deleted only after this commits.
                         $record->images()->whereNotIn('path', $paths ?: [''])->get()->each->delete();
                         foreach ($paths as $i => $path) {
                             $record->images()->updateOrCreate(['path' => $path], ['sort_order' => $i, 'alt' => $record->name]);
                         }
                     });
                 } catch (\Throwable $e) {
-                    // Nothing changed in the database: keep the old photos, discard the new uploads.
                     \Illuminate\Support\Facades\Storage::disk('public')->delete(array_values(array_diff($paths, $oldPaths)));
                     report($e);
                     Notification::make()->danger()->title('Photos not saved')->body('The current photos were kept. Please try again.')->send();

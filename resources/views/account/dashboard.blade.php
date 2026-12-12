@@ -8,7 +8,6 @@
 
     $firstName = str($user->name)->before(' ');
     $hasCart = $cartItems->isNotEmpty();
-    // Where the customer is in the ordering journey (for the step guide).
     $journey = $awaitingPayment->isNotEmpty() ? 3 : ($hasCart ? 2 : ($activeOrder ? 4 : 1));
     $hour = (int) now()->format('G');
     $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening');
@@ -24,7 +23,6 @@
 
 @section('account')
 <div class="space-y-6">
-    {{-- ── Welcome ─────────────────────────────────────────────── --}}
     <section class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0A1AA8] to-[#08085A] p-6 text-white sm:p-8">
         <span class="pointer-events-none absolute -right-10 -top-10 size-44 rounded-full bg-white/5"></span>
         <span class="pointer-events-none absolute -bottom-16 right-24 size-40 rounded-full bg-[#E80909]/20"></span>
@@ -53,7 +51,6 @@
         </div>
     </section>
 
-    {{-- ── How ordering works (current step highlighted) ─────────── --}}
     <ol class="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Ordering steps">
         @foreach ([[1, 'cart', 'Add to cart'], [2, 'map-pin', 'Confirm & request delivery'], [3, 'shield', 'Pay with ClickPesa'], [4, 'truck', 'Track delivery']] as [$n, $icon, $label])
             <li @class(['flex items-center gap-2.5 rounded-xl border p-3 text-sm font-semibold',
@@ -67,7 +64,6 @@
         @endforeach
     </ol>
 
-    {{-- ── Orders waiting for payment ─────────────────────────────── --}}
     @foreach ($awaitingPayment as $order)
         <section class="rounded-2xl border-2 border-[#E80909]/30 bg-red-50 p-5 sm:p-6" aria-label="Payment needed for order {{ $order->order_number }}">
             <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -98,7 +94,6 @@
         </section>
     @endforeach
 
-    {{-- ── Cart ready to confirm ──────────────────────────────────── --}}
     <section id="your-cart" class="card scroll-mt-40 p-5 sm:p-6">
         <div class="flex items-center justify-between gap-3">
             <h2 class="flex items-center gap-2 text-xl"><x-lc-icon name="cart" class="size-6 text-brand" /> Your cart</h2>
@@ -160,7 +155,6 @@
         @endif
     </section>
 
-    {{-- ── Live order tracker ─────────────────────────────────────── --}}
     @if ($activeOrder)
         @php $current = array_search($activeOrder->status, array_keys($trackSteps), true); @endphp
         <section class="card p-5 sm:p-6">
@@ -195,7 +189,6 @@
         </section>
     @endif
 
-    {{-- ── At a glance ─────────────────────────────────────────────── --}}
     <section class="lc-stats grid grid-cols-2 gap-3 lg:grid-cols-4">
         @foreach ([
             ['shopping-bag', 'Total orders', $orderCount, 'text-deep', route('account.orders.index')],
@@ -212,7 +205,6 @@
         @endforeach
     </section>
 
-    {{-- ── Wishlist alerts ─────────────────────────────────────────── --}}
     @if ($wishlistDeals->isNotEmpty())
         <section class="card p-5 sm:p-6">
             <div class="flex items-center justify-between gap-3">
@@ -240,7 +232,6 @@
         </section>
     @endif
 
-    {{-- ── Buy again ───────────────────────────────────────────────── --}}
     @if ($buyAgain->isNotEmpty())
         <section>
             <h2 class="mb-4 flex items-center gap-2 text-xl"><x-lc-icon name="basket" class="size-6 text-brand" /> Buy again</h2>
@@ -250,7 +241,6 @@
         </section>
     @endif
 
-    {{-- ── Picks for you ───────────────────────────────────────────── --}}
     @if ($picks->isNotEmpty())
         <section>
             <div class="mb-4 flex items-center justify-between gap-3">
@@ -263,7 +253,6 @@
         </section>
     @endif
 
-    {{-- ── Recent orders ───────────────────────────────────────────── --}}
     @if ($recentOrders->isNotEmpty())
         <section class="card overflow-hidden">
             <div class="flex items-center justify-between gap-4 p-5 pb-3">
@@ -297,7 +286,6 @@
         </section>
     @endif
 
-    {{-- ── Shortcuts ──────────────────────────────────────────────── --}}
     <section class="grid gap-3 sm:grid-cols-3">
         <a href="{{ route('account.addresses') }}" class="card flex items-center gap-3 p-4 transition hover:-translate-y-0.5 hover:border-brand">
             <span class="flex size-11 items-center justify-center rounded-xl bg-brand-50 text-brand"><x-lc-icon name="map-pin" /></span>
@@ -315,7 +303,6 @@
 </div>
 
 <script>
-    // Payment-window countdowns (display only; the server enforces expiry).
     (function () {
         var els = document.querySelectorAll('[data-countdown]');
         if (!els.length) return;

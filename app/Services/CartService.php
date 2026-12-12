@@ -11,17 +11,12 @@ use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-/**
- * Server-side cart. Every quantity and price is checked against MySQL;
- * nothing the browser sends about price is trusted.
- */
 class CartService
 {
     public const SESSION_KEY = 'cart_token';
 
     public function __construct(private Session $session) {}
 
-    /** The cart for the signed-in user, or the guest cart tied to this session (created on demand). */
     public function current(?User $user = null, bool $create = true): ?Cart
     {
         $user ??= auth()->user();
@@ -107,7 +102,6 @@ class CartService
         $item->delete();
     }
 
-    /** Move guest cart lines into the user's cart after sign-in. */
     public function mergeGuestCartInto(User $user, ?string $guestToken): void
     {
         if (! $guestToken) {
@@ -138,12 +132,6 @@ class CartService
         });
     }
 
-    /**
-     * Revalidate every line against current MySQL data. Fixes stale prices and
-     * over-quantities in place and reports what changed.
-     *
-     * @return array{items: \Illuminate\Support\Collection, subtotal: int, issues: list<string>, ok: bool}
-     */
     public function revalidate(?Cart $cart = null): array
     {
         $cart ??= $this->current(create: false);

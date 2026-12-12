@@ -7,11 +7,6 @@ use App\Models\SearchSynonym;
 use App\Models\Unit;
 use Illuminate\Database\Seeder;
 
-/**
- * Editable starting structure (PROJECT.md §6.3). These are suggestions for
- * administrators to adjust, not a permanent hard-coded catalogue. Existing
- * records are never overwritten.
- */
 class StarterCatalogueSeeder extends Seeder
 {
     public function run(): void
@@ -25,7 +20,6 @@ class StarterCatalogueSeeder extends Seeder
             Unit::firstOrCreate(['code' => $code], ['name' => $name, 'name_sw' => $sw]);
         }
 
-        // The official LinCare category list (App\Support\CatalogueCategories).
         $i = 0;
         foreach (\App\Support\CatalogueCategories::LIST as $code => [$name, $sw, $examples]) {
             Category::withTrashed()->firstOrCreate(['code' => $code], [
@@ -55,7 +49,6 @@ class StarterCatalogueSeeder extends Seeder
             'kahawa' => ['coffee'],
             'mayai' => ['eggs'],
             'mkate' => ['bread'],
-            // Units, so "mchele kilo 5" finds "Rice 5 kg".
             'kilo' => ['kg', 'kilogram', 'kilogramu'],
             'lita' => ['litre', 'liter', 'litres'],
             'gramu' => ['gram', 'grams'],
@@ -70,7 +63,6 @@ class StarterCatalogueSeeder extends Seeder
             'viazi' => ['potatoes', 'potato'],
             'mafuta' => ['oil'],
             'juisi' => ['juice'],
-            // Category / brand words seen in store.
             'nepi' => ['diapers', 'pampers'],
             'mkate' => ['bread', 'loaf'],
             'soseji' => ['sausages', 'sausage'],

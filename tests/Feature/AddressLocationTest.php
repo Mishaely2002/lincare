@@ -7,7 +7,6 @@ use App\Models\Product;
 use App\Support\Access;
 use Tests\TestCase;
 
-/** "Share my location" on the customer's saved addresses, and reuse of that pin at checkout. */
 class AddressLocationTest extends TestCase
 {
     private function address(array $overrides = []): array
@@ -24,7 +23,7 @@ class AddressLocationTest extends TestCase
 
         $this->actingAs($customer)->get(route('account.addresses.create'))->assertOk()
             ->assertSee('Share my location')
-            ->assertSee('data-auto ', false)                      // browser permission prompt on open
+            ->assertSee('data-auto ', false)
             ->assertSee('data-prefix=""', false)
             ->assertSee('name="latitude"', false)
             ->assertSee('name="longitude"', false)
@@ -48,7 +47,7 @@ class AddressLocationTest extends TestCase
             ->assertSee('Update my location')
             ->assertSee('Remove location')
             ->assertSee('data-existing', false)
-            ->assertDontSee('data-auto ', false);                 // no repeat prompt once a pin is saved
+            ->assertDontSee('data-auto ', false);
     }
 
     public function test_address_without_location_is_still_accepted_and_half_a_pin_is_rejected(): void

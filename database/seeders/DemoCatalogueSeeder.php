@@ -8,12 +8,6 @@ use App\Models\Unit;
 use App\Services\InventoryService;
 use Illuminate\Database\Seeder;
 
-/**
- * DEMONSTRATION DATA ONLY (PROJECT.md §8.3). Not the LinCare catalogue.
- * Every SKU starts with "DEMO-" so demo items are easy to find and remove:
- *   Product::where('sku', 'like', 'DEMO-%')->get()->each->delete();
- * Run explicitly:  php artisan db:seed --class=DemoCatalogueSeeder
- */
 class DemoCatalogueSeeder extends Seeder
 {
     public function run(): void

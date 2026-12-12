@@ -15,7 +15,6 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
-/** Read-only log of ClickPesa payment attempts. Status changes only via server-side verification. */
 class PaymentResource extends Resource
 {
     protected static ?string $model = Payment::class;

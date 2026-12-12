@@ -7,14 +7,12 @@ use App\Models\ProductInquiry;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 
 class ProductInquiryController extends Controller
 {
     public function store(Request $request, Product $product)
     {
-        // Honeypot
         if (filled($request->input('website'))) {
             return back()->with('status', 'Thank you. We will be in touch soon.');
         }

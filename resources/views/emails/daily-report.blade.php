@@ -23,7 +23,6 @@
     <h1 style="margin:0;font-size:24px;line-height:1.25;color:#08085A;">Daily Business Report</h1>
     <p style="margin:4px 0 0;font-size:14px;color:#5B5F77;">{{ $dateLabel }} · business day in East Africa Time ({{ $r['timezone'] }})</p>
 
-    {{-- Summary cards (2 per row works on mobile and desktop) --}}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:20px;">
         @foreach (array_chunk($cards, 2) as $row)
             <tr>
@@ -39,7 +38,6 @@
         @endforeach
     </table>
 
-    {{-- Insights --}}
     <div style="margin-top:18px;padding:14px 16px;border-radius:12px;background:#EEF0FF;">
         <div style="font-size:13px;font-weight:800;color:#0A1AA8;margin-bottom:6px;">Daily business insights</div>
         <ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.7;color:#08085A;">
@@ -47,7 +45,6 @@
         </ul>
     </div>
 
-    {{-- A. Business performance --}}
     <h2 style="{{ $h2 }}">Business performance</h2>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
         @foreach ([
@@ -68,7 +65,6 @@
         @endforeach
     </table>
 
-    {{-- B. Sales --}}
     <h2 style="{{ $h2 }}">Sales performance</h2>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
         <tr><td style="{{ $td }}color:#5B5F77;">Gross order value (all orders placed, paid or not)</td><td style="{{ $tdr }}">{{ $tz($sales['gross_order_value']) }}</td></tr>
@@ -81,7 +77,6 @@
     </table>
     <p style="margin:6px 0 0;font-size:11px;color:#5B5F77;">Verified revenue counts only payments ClickPesa confirmed today. Pending and failed payments are never included.</p>
 
-    {{-- C. Payments --}}
     <h2 style="{{ $h2 }}">Payment summary</h2>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-radius:8px;overflow:hidden;">
         <tr><th style="{{ $th }}">Method</th><th style="{{ $thr }}">Txns</th><th style="{{ $thr }}">Started</th><th style="{{ $thr }}">Verified</th><th style="{{ $thr }}">Failed</th><th style="{{ $thr }}">Pending</th></tr>
@@ -93,7 +88,6 @@
         @endforelse
     </table>
 
-    {{-- D. Orders --}}
     <h2 style="{{ $h2 }}">Order status breakdown <span style="font-weight:500;font-size:12px;color:#5B5F77;">(today's orders, current status)</span></h2>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
         @foreach ($r['order_statuses'] as $st)
@@ -101,7 +95,6 @@
         @endforeach
     </table>
 
-    {{-- E. Delivery --}}
     <h2 style="{{ $h2 }}">Delivery performance</h2>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
         <tr><td style="{{ $td }}color:#5B5F77;">Orders assigned to riders today</td><td style="{{ $tdr }}">{{ $d['assigned'] }}</td></tr>
@@ -119,7 +112,6 @@
         </table>
     @endif
 
-    {{-- F. Top products --}}
     <h2 style="{{ $h2 }}">Top-selling products</h2>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
         <tr><th style="{{ $th }}">#</th><th style="{{ $th }}">Product</th><th style="{{ $thr }}">Qty sold</th><th style="{{ $thr }}">Sales value</th></tr>
@@ -130,7 +122,6 @@
         @endforelse
     </table>
 
-    {{-- G. Categories --}}
     <h2 style="{{ $h2 }}">Top-performing categories</h2>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
         <tr><th style="{{ $th }}">Category</th><th style="{{ $thr }}">Items sold</th><th style="{{ $thr }}">Sales value</th><th style="{{ $thr }}">Share</th></tr>
@@ -141,7 +132,6 @@
         @endforelse
     </table>
 
-    {{-- H. Low stock --}}
     <h2 style="{{ $h2 }}">Inventory alerts</h2>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
         <tr><th style="{{ $th }}">Product</th><th style="{{ $thr }}">Available</th><th style="{{ $thr }}">Alert level</th><th style="{{ $thr }}">Status</th></tr>

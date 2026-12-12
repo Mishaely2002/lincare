@@ -14,7 +14,6 @@ use Illuminate\Support\Facades\Cache;
 use Laravel\Scout\EngineManager;
 use Throwable;
 
-/** Pushes index settings, ranking rules, stop words, synonyms and the optional embedder to Meilisearch. */
 class SyncSearchSettings implements ShouldBeUnique, ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
@@ -32,7 +31,6 @@ class SyncSearchSettings implements ShouldBeUnique, ShouldQueue
         $client = $engines->engine('meilisearch');
         $uid = (new Product)->searchableAs();
 
-        // Make sure the index exists (settings on a missing index would create it without our primary key).
         try {
             $client->getIndex($uid);
         } catch (Throwable) {

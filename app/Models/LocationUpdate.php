@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** One live-sharing point (kept for config('gps.retention_days') days). */
 class LocationUpdate extends Model
 {
     public const UPDATED_AT = null;

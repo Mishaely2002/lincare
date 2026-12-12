@@ -6,10 +6,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Throwable;
 
-/**
- * One row per queued email. "sent" means the SMTP server accepted the
- * message — it does NOT mean the recipient received or opened it.
- */
 class EmailLog extends Model
 {
     public const TYPES = [
@@ -63,8 +59,6 @@ class EmailLog extends Model
         return $this->status === 'failed' && ! static::where('retry_of_id', $this->id)->exists();
     }
 
-    // ── Delivery tracking (called from the TracksEmailLog trait) ──────────
-
     public static function attemptStarted(?int $id): void
     {
         if ($id) {
@@ -82,7 +76,6 @@ class EmailLog extends Model
         }
     }
 
-    /** A temporary failure; the queue may retry (status stays queued). */
     public static function markAttemptFailed(?int $id, Throwable $e): void
     {
         if ($id) {
@@ -90,7 +83,6 @@ class EmailLog extends Model
         }
     }
 
-    /** Final failure (no retries left). */
     public static function markFailed(?int $id, Throwable|string $e): void
     {
         if ($id) {
@@ -98,7 +90,6 @@ class EmailLog extends Model
         }
     }
 
-    /** Short error text with anything credential-like removed. */
     public static function safeError(Throwable|string $e): string
     {
         $msg = $e instanceof Throwable ? class_basename($e).': '.$e->getMessage() : $e;

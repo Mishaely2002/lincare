@@ -9,7 +9,6 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
 
-/** Sends the branded emails immediately (not queued) to check the mail setup. */
 class SendTestMail extends Command
 {
     protected $signature = 'lincare:mail-test {email : Address to send the test emails to}';
@@ -25,7 +24,6 @@ class SendTestMail extends Command
             return self::FAILURE;
         }
 
-        // An unsaved user just for rendering the templates.
         $user = new User(['name' => 'Test Customer', 'email' => $email]);
 
         $mailer = config('mail.default');

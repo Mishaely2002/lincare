@@ -5,10 +5,6 @@ namespace App\Policies;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Base policy: each ability maps to a permission string. Subclasses set
- * $view / $manage / $delete; abilities mapped to null are always denied.
- */
 abstract class PermissionPolicy
 {
     protected ?string $view = null;

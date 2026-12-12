@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** Customer Care's telephone confirmation of where an order must be delivered. */
 class DeliveryLocationConfirmation extends Model
 {
     public const STATUSES = [

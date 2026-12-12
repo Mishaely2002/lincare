@@ -6,17 +6,6 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-/**
- * Browser security for every response:
- *  - redirects plain-HTTP visits to HTTPS once the site runs on HTTPS (APP_URL https / FORCE_HTTPS),
- *  - HSTS on HTTPS so browsers never fall back to an insecure connection,
- *  - headers that stop click-jacking, MIME sniffing, referrer leaks and unused device APIs
- *    (location is allowed for this site only: customers may share their delivery GPS).
- *
- * The CSP is deliberately limited to directives that cannot break Livewire/Alpine/Filament
- * (no script-src); it still blocks plugins, <base> hijacking and framing by other sites, and
- * upgrades any stray http:// asset to https:// so pages never show "mixed content" warnings.
- */
 class SecurityHeaders
 {
     public function handle(Request $request, Closure $next): Response
@@ -58,7 +47,6 @@ class SecurityHeaders
         return $response;
     }
 
-    /** HTTPS directly, or terminated by the host's proxy / Cloudflare in front of the app. */
     private function isHttps(Request $request): bool
     {
         return $request->isSecure()

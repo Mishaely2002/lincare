@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** Customer Care approval / rejection of a shared GPS location (append-only history). */
 class DeliveryLocationVerification extends Model
 {
     public const UPDATED_AT = null;

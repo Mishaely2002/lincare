@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Filament\Resources\Products\Pages\EditProduct;
 use App\Filament\Resources\Users\Pages\EditUser;
 use App\Models\Product;
 use App\Models\User;
@@ -66,7 +65,6 @@ class PermissionsTest extends TestCase
 
         $page = Livewire::actingAs($manager->fresh())->test(EditUser::class, ['record' => $target->getRouteKey()]);
 
-        // Super-admin is not an offered option, so submitting it is rejected outright.
         $page->set('data.role_names', [Access::SUPER_ADMIN, Access::PRODUCT_MANAGER])
             ->call('save')
             ->assertHasFormErrors(['role_names.0']);

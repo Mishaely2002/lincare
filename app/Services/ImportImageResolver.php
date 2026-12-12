@@ -8,17 +8,6 @@ use Illuminate\Support\Str;
 use RuntimeException;
 use ZipArchive;
 
-/**
- * Finds, fetches and checks product images for a bulk import.
- *
- * Images can come from:
- *  - a ZIP uploaded with the spreadsheet: either listed by filename in the
- *    "images" column, or matched automatically by SKU (RICE-5.jpg, RICE-5_2.jpg …);
- *  - https:// links listed in the "images" column.
- *
- * Every image is verified to be a real JPEG/PNG/WebP no larger than config lincare.product_images.max_kb.
- * Files inside the ZIP are read in memory; the ZIP is never extracted to disk.
- */
 class ImportImageResolver
 {
     public const MAX_PER_PRODUCT = 8;
@@ -27,10 +16,8 @@ class ImportImageResolver
 
     private ?ZipArchive $zip = null;
 
-    /** @var array<string, string> lower-case basename => entry name inside the ZIP */
     private array $index = [];
 
-    /** Largest photo allowed, in kilobytes (config lincare.product_images.max_kb). */
     public static function maxKb(): int
     {
         return (int) config("lincare.product_images.max_kb", 4096);
@@ -41,7 +28,6 @@ class ImportImageResolver
         return self::maxKb() * 1024;
     }
 
-    /** e.g. "4 MB" or "500 KB". */
     public static function maxLabel(): string
     {
         $kb = self::maxKb();
@@ -49,11 +35,6 @@ class ImportImageResolver
         return $kb >= 1024 ? rtrim(rtrim(number_format($kb / 1024, 1), "0"), ".")." MB" : $kb." KB";
     }
 
-    /**
-     * Validation rule for admin photo uploads: the file's actual bytes must decode
-     * as a JPEG, PNG or WebP picture. A script or program renamed to .jpg fails here
-     * whatever name or type the browser claimed.
-     */
     public static function realImageRule(): \Closure
     {
         return function (string $attribute, mixed $value, \Closure $fail): void {
@@ -101,18 +82,11 @@ class ImportImageResolver
         return $this->zip !== null;
     }
 
-    /** @return list<string> */
     public static function parse(?string $value): array
     {
         return array_values(array_filter(array_map('trim', preg_split('/\s*[|;\n]\s*/', (string) $value))));
     }
 
-    /**
-     * ZIP filenames that belong to a SKU by naming convention:
-     * SKU.jpg first, then SKU_2.jpg, SKU_3.jpg … (case-insensitive).
-     *
-     * @return list<string>
-     */
     public function autoMatch(string $sku): array
     {
         $sku = Str::lower($sku);
@@ -127,14 +101,12 @@ class ImportImageResolver
         }
         asort($found);
 
-        // Return the filenames as they appear in the ZIP (original capitalisation).
         return array_map(
             fn ($base) => basename(str_replace('\\', '/', $this->index[$base])),
             array_slice(array_keys($found), 0, self::MAX_PER_PRODUCT)
         );
     }
 
-    /** @return list<string> problems with the listed image references (no downloads yet) */
     public function check(array $tokens): array
     {
         $errors = [];
@@ -167,11 +139,6 @@ class ImportImageResolver
         return $errors;
     }
 
-    /**
-     * Fetch and verify one image.
-     *
-     * @return array{bytes: string, ext: string}
-     */
     public function fetch(string $token): array
     {
         $bytes = self::isUrl($token) ? $this->download($token) : $this->fromZip($token);
@@ -188,7 +155,6 @@ class ImportImageResolver
         return ['bytes' => $bytes, 'ext' => $ext];
     }
 
-    /** Save verified image bytes to public storage and return the stored path. */
     public static function store(string $sku, array $image): string
     {
         $path = 'products/'.Str::slug($sku).'-'.Str::lower(Str::random(8)).'.'.$image['ext'];
@@ -245,7 +211,6 @@ class ImportImageResolver
         return $response->body();
     }
 
-    /** Refuse links to private / internal network addresses. */
     private static function assertPublicHost(string $url): void
     {
         $host = parse_url($url, PHP_URL_HOST);

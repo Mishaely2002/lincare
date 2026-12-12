@@ -19,7 +19,6 @@ class ServiceRequestController extends Controller
 
     public function store(Request $request)
     {
-        // Honeypot: silently accept and discard bot submissions.
         if (filled($request->input('website'))) {
             return redirect()->route('service-request.create')->with('status', 'Thank you. We will be in touch soon.');
         }

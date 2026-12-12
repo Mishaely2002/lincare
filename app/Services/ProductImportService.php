@@ -17,16 +17,6 @@ use OpenSpout\Reader\CSV\Reader as CsvReader;
 use OpenSpout\Reader\XLSX\Reader as XlsxReader;
 use Throwable;
 
-/**
- * Bulk product import: upload → validate & preview → commit.
- *
- * Rules:
- *  - Products are matched by SKU only. Nothing is matched by name.
- *  - For updates, blank cells mean "leave unchanged"; only filled cells change.
- *  - Categories and units must already exist; the import never invents them.
- *  - Price changes and publishing require the matching permissions.
- *  - Every row is validated again at commit time against current data.
- */
 class ProductImportService
 {
     public const COLUMNS = [
@@ -53,7 +43,6 @@ class ProductImportService
 
     private ?ImportImageResolver $images = null;
 
-    /** Prepare image lookup (ZIP index) for an import. */
     public function useImagesFrom(ProductImport $import): void
     {
         $this->images = new ImportImageResolver(
@@ -64,15 +53,11 @@ class ProductImportService
     private const REQUIRED_HEADERS = ['sku'];
     private const REQUIRED_FOR_CREATE = ['name', 'category', 'unit', 'price'];
 
-    /** @var array<string, int>|null */
     private ?array $categoryLookup = null;
 
-    /** @var array<string, int>|null */
     private ?array $unitLookup = null;
 
     public function __construct(private InventoryService $inventory) {}
-
-    // ── 1. Parse & validate ───────────────────────────────────
 
     public function validate(ProductImport $import): void
     {
@@ -123,14 +108,12 @@ class ProductImportService
         }
     }
 
-    /** Validate (or re-validate) every not-yet-imported row. */
     public function revalidateRows(ProductImport $import, ?User $actor): void
     {
         $this->useImagesFrom($import);
         $rows = $import->rows()->whereIn('status', ['valid', 'invalid', 'failed'])->get();
         $all = $import->rows()->get();
 
-        // In-file duplicate detection across the whole file.
         $skuCounts = $all->countBy(fn ($r) => Str::upper(trim((string) ($r->data['sku'] ?? ''))));
         $barcodeCounts = $all->countBy(fn ($r) => trim((string) ($r->data['barcode'] ?? '')));
 
@@ -162,9 +145,6 @@ class ProductImportService
         }
     }
 
-    /**
-     * @return array{action: ?string, errors: list<string>, warnings: list<string>, changes: array, product: ?Product, attributes: array}
-     */
     public function validateRow(array $data, string $mode, ?User $actor): array
     {
         $errors = [];
@@ -302,7 +282,6 @@ class ProductImportService
             $warnings[] = 'Opening stock is ignored for existing products. Record stock changes in Inventory.';
         }
 
-        // Permission checks (enforced again at commit time).
         if ($actor) {
             $priceChanges = $action === 'create'
                 || (isset($attrs['price']) && $existing && $attrs['price'] !== $existing->price)
@@ -316,7 +295,6 @@ class ProductImportService
             }
         }
 
-        // Likely duplicate: a different SKU with the same name already exists.
         if ($action === 'create' && isset($attrs['name'])) {
             $twin = Product::where('sku', '!=', $sku)->whereRaw('LOWER(name) = ?', [Str::lower($attrs['name'])])->value('sku');
             if ($twin) {
@@ -324,12 +302,10 @@ class ProductImportService
             }
         }
 
-        // Images: listed in the "images" column, or matched from the ZIP by SKU.
         $this->images ??= new ImportImageResolver;
         $imageTokens = $filled('images')
             ? ImportImageResolver::parse((string) $data['images'])
             : ($this->images->hasZip() ? $this->images->autoMatch($sku) : []);
-        // Re-importing an export lists the product's current image URLs: that is not a change.
         if ($imageTokens && $existing) {
             $currentPaths = $existing->images()->pluck('path')->all();
             $same = count($imageTokens) === count($currentPaths);
@@ -340,8 +316,6 @@ class ProductImportService
                 $imageTokens = [];
             }
         }
-        // An import never replaces photos a product already has: those are managed
-        // one product at a time from Products → Photos. Photo-less products still get them.
         if ($imageTokens && $existing && ($current = $existing->images()->count()) > 0) {
             $warnings[] = "Photos kept: this product already has {$current} photo(s). To change them, use Products → Photos.";
             $imageTokens = [];
@@ -350,7 +324,6 @@ class ProductImportService
             $errors = array_merge($errors, $this->images->check($imageTokens));
         }
 
-        // Preview of what an update will change.
         $changes = [];
         if ($existing) {
             foreach ($attrs as $key => $value) {
@@ -384,8 +357,6 @@ class ProductImportService
         ];
     }
 
-    // ── 2. Commit ─────────────────────────────────────────────
-
     public function commit(ProductImport $import, User $actor): void
     {
         Auth::setUser($actor);
@@ -409,7 +380,6 @@ class ProductImportService
                     continue;
                 }
 
-                // Fetch and verify every image first; a bad image fails the row before anything is written.
                 $newPaths = [];
                 try {
                     foreach ($result['images'] ?? [] as $token) {
@@ -428,7 +398,6 @@ class ProductImportService
                         $product = $this->saveRow($result, $row);
 
                         if ($newPaths) {
-                            // Replace the product's images with the imported set, in the listed order.
                             $oldPaths = $product->images()->pluck('path')->all();
                             \App\Models\ProductImage::where('product_id', $product->id)->delete();
                             foreach ($newPaths as $i => $path) {
@@ -470,7 +439,6 @@ class ProductImportService
         ]);
     }
 
-    /** Create or update the product for one validated row (runs inside a transaction). */
     private function saveRow(array $result, ProductImportRow $row): Product
     {
         $threshold = $row->data['low_stock_threshold'] ?? '';
@@ -498,9 +466,6 @@ class ProductImportService
         return $product;
     }
 
-    // ── Helpers ───────────────────────────────────────────────
-
-    /** @return list<array{row:int, data: array<string, string>}> */
     public function readFile(string $path): array
     {
         $ext = Str::lower(pathinfo($path, PATHINFO_EXTENSION));
@@ -539,7 +504,7 @@ class ProductImportService
                     }
                     $rows[] = ['row' => $line, 'data' => $data];
                 }
-                break; // first sheet only
+                break;
             }
         } finally {
             $reader->close();

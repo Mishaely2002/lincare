@@ -1,12 +1,8 @@
-/* LinCare storefront behaviour. Plain JS, no build step. Every feature degrades to normal forms/links without JS. */
 (() => {
     'use strict';
 
     const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
-    // A product or category photo whose file is missing on the server shows the
-    // standard placeholder instead of a broken-image icon. (Capture phase: image
-    // load errors do not bubble.)
     const PHOTO_PLACEHOLDER = new URL('../images/product-placeholder.svg', document.currentScript?.src || location.href).href;
     const usePlaceholder = (img) => {
         if (!(img instanceof HTMLImageElement) || img.dataset.photoFallback) return;
@@ -16,11 +12,9 @@
         img.src = PHOTO_PLACEHOLDER;
     };
     document.addEventListener('error', (e) => usePlaceholder(e.target), true);
-    // Photos that already failed before this deferred script ran.
     $$('img').forEach((img) => { if (img.complete && img.naturalWidth === 0 && img.getAttribute('src')) usePlaceholder(img); });
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-    // Toggle panels (mobile menu).
     $$('[data-toggle]').forEach((btn) => {
         const target = document.querySelector(btn.dataset.toggle);
         if (!target) return;
@@ -31,19 +25,16 @@
         });
     });
 
-    // Confirm destructive submits.
     $$('form[data-confirm]').forEach((form) => {
         form.addEventListener('submit', (e) => {
             if (!window.confirm(form.dataset.confirm)) e.preventDefault();
         });
     });
 
-    // Auto-submit filter controls (delegated, so it also works on results loaded without a page reload).
     document.addEventListener('change', (e) => {
         if (e.target.matches?.('[data-autosubmit]')) e.target.form?.requestSubmit();
     });
 
-    // Quantity steppers, clamped to min/max.
     $$('[data-stepper]').forEach((wrap) => {
         const input = wrap.querySelector('input[type=number]');
         const autosubmit = wrap.hasAttribute('data-autosubmit-stepper');
@@ -64,7 +55,6 @@
         input.addEventListener('change', () => { input.value = clamp(Number(input.value)); queueSubmit(); });
     });
 
-    // Product gallery thumbnails.
     $$('[data-gallery]').forEach((gallery) => {
         const main = gallery.querySelector('[data-gallery-main]');
         $$('[data-gallery-thumb]', gallery).forEach((thumb) => thumb.addEventListener('click', () => {
@@ -76,7 +66,6 @@
         }));
     });
 
-    // Search autocomplete.
     $$('form[data-autocomplete]').forEach((form) => {
         const input = form.querySelector('input[name=q]');
         const list = form.querySelector('[role=listbox]');
@@ -90,7 +79,6 @@
             active = i;
             if (opts[i]) input.setAttribute('aria-activedescendant', opts[i].id);
         };
-        // Empty box: show popular searches (fetched once per page).
         let popular = null;
         const renderPopular = async () => {
             if (popular === null) {
@@ -109,7 +97,6 @@
         };
         input.addEventListener('focus', () => { if (input.value.trim().length < 2) renderPopular(); });
 
-        // name_html is escaped on the server; only <mark> highlight tags are added there.
         const render = (data, q) => {
             const results = data.results || [];
             const cats = data.categories || [];
@@ -170,15 +157,12 @@
         document.addEventListener('click', (e) => { if (!form.contains(e.target)) close(); });
     });
 
-    // Catalogue filters: folded on phones unless a filter is active.
     const foldFilters = (root = document) => {
         if (!window.matchMedia('(max-width: 1023px)').matches) return;
         $$('details[data-fold-mobile="1"]', root).forEach((d) => d.removeAttribute('open'));
     };
     foldFilters();
 
-    // Catalogue: filters, facets, sorting and paging update the results without a full page reload.
-    // Plain links/forms keep working without JS; any failure falls back to normal navigation.
     const liveSelector = '[data-live-results]';
     const isListingUrl = (u) => u.origin === location.origin && /\/supermarket\/(products|category\/)/.test(u.pathname);
     let liveController;
@@ -228,7 +212,6 @@
     }
 })();
 
-// Missing product photos: swap the browser's broken-image icon and alt text for a basket placeholder.
 (function () {
     const placeholder = 'data:image/svg+xml,' + encodeURIComponent(
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#0500FE" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
@@ -242,6 +225,5 @@
         img.classList.add('lc-img-broken');
     };
     document.addEventListener('error', (e) => fix(e.target), true);
-    // Images that failed before this script ran.
     document.querySelectorAll('img').forEach((img) => { if (img.complete && img.naturalWidth === 0 && img.getAttribute('src')) fix(img); });
 })();

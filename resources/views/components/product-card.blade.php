@@ -2,7 +2,6 @@
 @php
     $available = $product->availableQuantity();
     $limit = $product->purchasableLimit();
-    // Links from search results carry the search term, so clicks and add-to-carts are attributed to it.
     $url = route('shop.product', array_filter(['slug' => $product->slug, 'sq' => $searchTerm]));
 @endphp
 <article class="card group flex flex-col overflow-hidden transition hover:-translate-y-0.5 hover:shadow-[var(--shadow-float)]">
@@ -19,7 +18,6 @@
     <div class="flex flex-1 flex-col gap-1 p-4">
         <p class="text-xs font-semibold uppercase tracking-wide text-muted">{{ $product->category?->name }}</p>
         <h3 class="text-[15px] font-semibold leading-snug tracking-normal">
-            {{-- $highlight is HTML-escaped by ProductSearch; only <mark> tags are added. --}}
             <a href="{{ $url }}" class="lc-hl hover:text-brand">@if ($highlight){!! $highlight !!}@else{{ $product->name }}@endif</a>
         </h3>
         @if ($product->name_sw && $product->name_sw !== $product->name)

@@ -1,25 +1,13 @@
-/*
- * LinCare delivery maps (Leaflet + OpenStreetMap). No build step, no paid APIs.
- *
- *  [data-gps-share]  customer: "Share my location" → preview → save (POST) or fill checkout fields
- *  [data-gps-live]   customer: optional live sharing while this page stays open
- *  [data-live-map]   rider / Customer Care: shared pin + live position (WebSocket, polling fallback)
- *  [data-static-map] read-only map of one point (customer's own order page)
- *
- * Coordinates are sent only in POST bodies to the signed-in user's own order endpoints.
- */
 (function () {
     'use strict';
 
     var CFG = window.LC_MAP || {};
     var csrf = function () { var m = document.querySelector('meta[name="csrf-token"]'); return m ? m.getAttribute('content') : ''; };
 
-    // ── Small helpers ─────────────────────────────────────────────
     function $(root, sel) { return root.querySelector(sel); }
     function show(el, on) { if (el) { el.hidden = !on; } }
     function text(el, value) { if (el) { el.textContent = value; } }
     function metres(m) { return m == null ? 'unknown' : (m >= 1000 ? (m / 1000).toFixed(1) + ' km' : Math.round(m) + ' m'); }
-    // Show times in the store's timezone (East Africa Time), whatever the device is set to.
     function fmt(iso, opts) {
         if (CFG.timezone) { opts.timeZone = CFG.timezone; }
         try { return new Date(iso).toLocaleString([], opts); } catch (e) { delete opts.timeZone; return new Date(iso).toLocaleString([], opts); }
@@ -57,7 +45,6 @@
         return null;
     }
 
-    // ── Map wrapper ───────────────────────────────────────────────
     function makeMap(el, opts) {
         opts = opts || {};
         var center = opts.center || CFG.center || [-6.7924, 39.2083];
@@ -66,7 +53,6 @@
             maxZoom: (CFG.tiles || {}).maxZoom || 19,
             attribution: (CFG.tiles || {}).attribution || '&copy; OpenStreetMap contributors'
         }).addTo(map);
-        // Containers that were hidden when the map was created need a size refresh.
         setTimeout(function () { map.invalidateSize(); }, 200);
 
         var layers = { pin: null, pinCircle: null, live: null, liveCircle: null };
@@ -95,7 +81,6 @@
         };
     }
 
-    // Navigation links (native maps app / OpenStreetMap). Built only in the rider's own page.
     function setNavigation(root, p) {
         var nav = $(root, '[data-nav]');
         if (!nav) { return; }
@@ -109,10 +94,8 @@
         if (osm) { osm.href = 'https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=%3B' + encodeURIComponent(ll); }
     }
 
-    // ── Customer: share a pin ─────────────────────────────────────
     function initShare(root) {
-        var mode = root.getAttribute('data-mode') || 'post';          // post | form
-        // Form mode fills hidden inputs named <prefix>latitude etc. Checkout uses "gps_"; saved addresses use "".
+        var mode = root.getAttribute('data-mode') || 'post';
         var prefix = root.hasAttribute('data-prefix') ? root.getAttribute('data-prefix') : 'gps_';
         var FIELDS = ['latitude', 'longitude', 'accuracy', 'captured_at'];
         var url = root.getAttribute('data-url');
@@ -132,7 +115,7 @@
             try {
                 var p = JSON.parse(existing);
                 if (p && p.lat) { show(preview, true); mapObj = makeMap(mapEl, { center: [p.lat, p.lng], zoom: 16 }); mapObj.setPin(p, 'Your saved location'); mapObj.fit(); }
-            } catch (e) { /* ignore */ }
+            } catch (e) { }
         }
 
         if (!btn) { return; }
@@ -173,9 +156,6 @@
             }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
         });
 
-        // data-auto: ask for the location as soon as the form opens. The browser shows its own
-        // "Allow / Block" prompt (or fills the pin straight away if already allowed); nothing is
-        // read without that permission. If it was blocked before, explain how to re-enable it.
         if (root.hasAttribute('data-auto') && !geoUnavailable()) {
             var autoLocate = function () { btn.click(); };
             if (navigator.permissions && navigator.permissions.query) {
@@ -219,7 +199,6 @@
         }
     }
 
-    // ── Customer: live sharing (only while this page is open) ─────
     function initLive(root) {
         var startUrl = root.getAttribute('data-start'), updateUrl = root.getAttribute('data-update'), stopUrl = root.getAttribute('data-stop');
         var startBtn = $(root, '[data-live-start]'), stopBtn = $(root, '[data-live-stop]');
@@ -252,7 +231,7 @@
             }).then(function (r) {
                 sending = false;
                 if (r.__status === 409) { halt(r.message || 'Live sharing has stopped.', 'info', false); return; }
-                if (r.__status === 429) { lastSent = Date.now() + 10000; return; }        // back off
+                if (r.__status === 429) { lastSent = Date.now() + 10000; return; }
                 if (!r.ok) { setStatus(r.message || 'This position could not be sent.', 'warn'); return; }
                 if (r.stored) { lastFix = new Date().toISOString(); }
                 setStatus('Sharing live — keep this page open. Accuracy about ' + metres(pos.coords.accuracy) + '.', 'ok');
@@ -283,7 +262,6 @@
         }
         if (stopBtn) { stopBtn.addEventListener('click', function () { halt('Live sharing stopped.', 'info', true); }); }
 
-        // Browsers pause location in the background: say so honestly, and end the session when the page closes.
         document.addEventListener('visibilitychange', function () {
             if (watchId !== null && document.visibilityState === 'hidden') { setStatus('Paused while this page is in the background. Come back to this page to keep sharing.', 'warn'); }
         });
@@ -294,7 +272,6 @@
         });
     }
 
-    // ── Rider / Customer Care: live map ───────────────────────────
     function initLiveMap(root) {
         var feedUrl = root.getAttribute('data-feed');
         var channel = root.getAttribute('data-channel');
@@ -327,17 +304,16 @@
             fetch(feedUrl, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
                 .then(function (r) { return r.ok ? r.json() : null; })
                 .then(function (d) { if (d) { state.pin = d.pin; state.live = d.live; render(); } })
-                .catch(function () { /* next poll */ });
+                .catch(function () { });
         }
         function schedule() {
             if (pollTimer) { clearInterval(pollTimer); }
-            pollTimer = setInterval(load, echoOk ? Math.max(30000, pollEvery) : pollEvery);   // WebSocket on: slow safety refresh
+            pollTimer = setInterval(load, echoOk ? Math.max(30000, pollEvery) : pollEvery);
         }
         load(); schedule();
-        setInterval(render, 15000);                                                     // keep "x s ago" fresh
+        setInterval(render, 15000);
         document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { load(); } });
 
-        // Real-time (Laravel Reverb) when configured.
         if (CFG.echo && window.EchoFactory && channel) {
             try {
                 var echo = new window.EchoFactory(Object.assign({}, CFG.echo, { auth: { headers: { 'X-CSRF-TOKEN': csrf() } } }));
@@ -352,7 +328,7 @@
                     conn.bind('unavailable', function () { echoOk = false; schedule(); root.classList.remove('is-realtime'); });
                     conn.bind('failed', function () { echoOk = false; schedule(); root.classList.remove('is-realtime'); });
                 }
-            } catch (e) { /* polling keeps working */ }
+            } catch (e) { }
         }
     }
 
@@ -361,7 +337,7 @@
             var p = JSON.parse(root.getAttribute('data-point'));
             var m = makeMap(root, { center: [p.lat, p.lng], zoom: 16 });
             m.setPin(p, root.getAttribute('data-label') || 'Location'); m.fit();
-        } catch (e) { /* ignore */ }
+        } catch (e) { }
     }
 
     function boot(scope) {
@@ -374,6 +350,5 @@
 
     window.LCMap = { boot: boot, ago: ago, metres: metres };
     if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', function () { boot(); }); } else { boot(); }
-    // Filament / Livewire pages render sections after navigation.
     document.addEventListener('livewire:navigated', function () { boot(); });
 })();

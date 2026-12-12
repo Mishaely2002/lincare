@@ -8,20 +8,6 @@ use App\Models\Payment;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Builds the management report for ONE business day in Africa/Dar_es_Salaam.
- *
- * Definitions (aligned with the payment-first ClickPesa workflow):
- * - Orders received        orders created that day (any status)
- * - Payment attempts       ClickPesa payment attempts started that day
- * - Verified payments      attempts ClickPesa confirmed as paid that day (amount checked)
- * - Verified revenue       sum of verified payments — never order totals, never pending attempts
- * - Net revenue            verified revenue − refunds completed that day
- * - Outstanding            value of that day's orders still waiting for payment
- * Discounts are not tracked by this system (prices are final at checkout), so
- * they are reported as "not tracked" rather than invented.
- * All numbers are aggregated in MySQL; nothing loads full history into memory.
- */
 class DailyBusinessReport
 {
     public static function timezone(): string
@@ -29,13 +15,11 @@ class DailyBusinessReport
         return config('notifications.report_timezone', 'Africa/Dar_es_Salaam');
     }
 
-    /** Today's business date in Tanzania. */
     public static function today(): string
     {
         return CarbonImmutable::now(self::timezone())->toDateString();
     }
 
-    /** @return array{0: CarbonImmutable, 1: CarbonImmutable} day bounds in the app timezone (how timestamps are stored) */
     public static function bounds(string $date): array
     {
         $day = CarbonImmutable::parse($date, self::timezone());
@@ -49,7 +33,6 @@ class DailyBusinessReport
         [$from, $to] = self::bounds($date);
         $between = fn ($query, string $column) => $query->whereBetween($column, [$from, $to]);
 
-        // ── A. Business summary ────────────────────────────────────
         $received = $between(Order::query(), 'created_at');
         $ordersReceived = (clone $received)->count();
         $ordersValue = (int) (clone $received)->sum('total');
@@ -63,7 +46,6 @@ class DailyBusinessReport
         $needsConfirmation = Order::where('status', 'awaiting_customer_care_confirmation')->count();
         $flagged = Order::whereNotNull('flagged_at')->whereNotIn('status', ['completed', 'cancelled'])->count();
 
-        // ── Payments (ClickPesa attempts) ──────────────────────────
         $attempts = $between(Payment::query(), 'created_at');
         $paymentsSubmitted = (clone $attempts)->count();
         $paymentsSubmittedAmount = (int) (clone $attempts)->sum('amount');
@@ -84,7 +66,6 @@ class DailyBusinessReport
         $outstandingCount = (clone $outstandingQ)->count();
         $outstandingAmount = (int) (clone $outstandingQ)->sum('total');
 
-        // ── B. Sales ───────────────────────────────────────────────
         $paidOrders = $between(Order::query()->whereIn('payment_status', ['paid', 'refunded']), 'paid_at');
         $deliveryFees = (int) (clone $paidOrders)->sum('delivery_fee');
         $verifiedProductSales = (int) (clone $paidOrders)->sum('subtotal');
@@ -92,7 +73,6 @@ class DailyBusinessReport
         $refunds = (int) (clone $refundsQ)->sum('amount');
         $refundCount = (clone $refundsQ)->count();
 
-        // ── C. Payment methods (ClickPesa channel, e.g. M-PESA) ────
         $methods = DB::table('payments')
             ->whereBetween('created_at', [$from, $to])
             ->orWhere(fn ($q) => $q->whereBetween('verified_at', [$from, $to]))
@@ -108,15 +88,12 @@ class DailyBusinessReport
                 'verified' => (int) $r->verified, 'rejected' => (int) $r->rejected, 'pending' => (int) $r->pending,
             ])->all();
 
-        // ── D. Order statuses of the day's orders (existing statuses only) ──
         $statusCounts = (clone $received)->groupBy('status')->selectRaw('status, COUNT(*) AS c')->pluck('c', 'status');
         $statuses = collect(Order::STATUSES)->map(fn ($label, $key) => ['status' => $key, 'label' => $label, 'count' => (int) ($statusCounts[$key] ?? 0)])->values()->all();
 
-        // ── E. Delivery ────────────────────────────────────────────
         $assigned = $between(Order::query()->whereNotNull('rider_id'), 'assigned_at')->count();
         $pendingDeliveries = Order::whereNotNull('rider_id')->whereIn('status', ['confirmed', 'processing', 'ready_for_dispatch', 'out_for_delivery'])->count();
         $awaitingRider = Order::whereNull('rider_id')->whereIn('status', ['confirmed', 'processing', 'ready_for_dispatch'])->count();
-        // A failed attempt = the order came back from "out for delivery" to the store.
         $failedAttempts = DB::table('order_status_histories')->where('from_status', 'out_for_delivery')->where('to_status', 'ready_for_dispatch')
             ->whereBetween('created_at', [$from, $to])->count();
 
@@ -132,7 +109,6 @@ class DailyBusinessReport
             ->map(fn ($r) => ['rider' => $r->rider, 'assigned' => (int) $r->assigned, 'delivered' => (int) $r->delivered, 'open' => (int) $r->open_now])
             ->values()->all();
 
-        // ── F. Top products (verified sales that day) ──────────────
         $soldItems = DB::table('order_items')->join('orders', 'orders.id', '=', 'order_items.order_id')
             ->whereIn('orders.payment_status', ['paid', 'refunded'])->whereBetween('orders.paid_at', [$from, $to]);
 
@@ -142,7 +118,6 @@ class DailyBusinessReport
             ->orderByDesc('qty')->orderByDesc('value')->limit(10)->get()
             ->map(fn ($r) => ['name' => $r->name ?: 'Unnamed product', 'qty' => (int) $r->qty, 'value' => (int) $r->value])->all();
 
-        // ── G. Top categories (sub-categories roll up to their parent) ──
         $catRows = (clone $soldItems)
             ->join('products', 'products.id', '=', 'order_items.product_id')
             ->join('categories as c', 'c.id', '=', 'products.category_id')
@@ -156,7 +131,6 @@ class DailyBusinessReport
             'share' => round((int) $r->value / $catTotal * 100, 1),
         ])->all();
 
-        // ── H. Low stock (same rule as the admin inventory alerts) ──
         $lowStock = Inventory::query()
             ->whereRaw('quantity_on_hand - quantity_reserved <= low_stock_threshold')
             ->whereHas('product', fn ($q) => $q->where('status', 'published'))
@@ -167,7 +141,6 @@ class DailyBusinessReport
                 'state' => $i->available() <= 0 ? 'Out of stock' : 'Low stock',
             ])->all();
 
-        // ── I. Insights (plain rules over the figures above) ───────
         $insights = array_values(array_filter([
             $topProducts ? "Best-selling product: {$topProducts[0]['name']} ({$topProducts[0]['qty']} sold)." : 'No verified product sales were recorded today.',
             $topCategories ? "Best-performing category: {$topCategories[0]['name']} ({$topCategories[0]['share']}% of verified product sales)." : null,
@@ -209,7 +182,7 @@ class DailyBusinessReport
                 'gross_order_value' => $ordersValue,
                 'verified_sales' => $verifiedRevenue,
                 'verified_product_sales' => $verifiedProductSales,
-                'discounts' => null,                                   // not tracked by the system
+                'discounts' => null,
                 'delivery_fees' => $deliveryFees,
                 'refunds' => $refunds,
                 'refund_count' => $refundCount,

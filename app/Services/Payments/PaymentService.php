@@ -12,12 +12,6 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
-/**
- * Starts ClickPesa checkouts and verifies payments SERVER-SIDE.
- * An order becomes paid only when ClickPesa's payment-status API reports
- * SUCCESS/SETTLED for our reference, with the exact amount, in TZS.
- * Return pages, webhooks, screenshots or SMS never mark anything paid by themselves.
- */
 class PaymentService
 {
     public const PAID_STATUSES = ['SUCCESS', 'SETTLED'];
@@ -35,14 +29,12 @@ class PaymentService
         return $this->client->isConfigured();
     }
 
-    /** Create a fresh payment attempt and return the hosted checkout URL. */
     public function start(Order $order): Payment
     {
         if (! $order->paymentWindowOpen()) {
             throw new ClickPesaException('This order can no longer be paid. Please place a new order.');
         }
 
-        // Re-use a link created in the last few minutes (double clicks, back button).
         $recent = $order->payments()->where('status', 'pending')->whereNotNull('checkout_url')
             ->where('created_at', '>=', now()->subMinutes(10))->first();
         if ($recent) {
@@ -78,7 +70,6 @@ class PaymentService
         return $payment;
     }
 
-    /** Verify every open attempt for an order. Returns the order's (possibly new) payment status. */
     public function verifyOrder(Order $order): string
     {
         foreach ($order->payments()->whereIn('status', ['pending', 'processing'])->get() as $payment) {
@@ -88,10 +79,6 @@ class PaymentService
         return $order->fresh()->payment_status;
     }
 
-    /**
-     * Ask ClickPesa for the real status of one attempt and apply it. Idempotent
-     * and serialised per payment, so webhook + return page + cron can race safely.
-     */
     public function verify(Payment $payment): Payment
     {
         if (! $payment->isOpen()) {
@@ -109,12 +96,12 @@ class PaymentService
             } catch (\Throwable $e) {
                 Log::warning('ClickPesa verification failed', ['reference' => $payment->reference, 'error' => $e->getMessage()]);
 
-                return $payment;                                   // try again later
+                return $payment;
             }
 
             $record = $this->pickRecord($records, $payment->reference);
             if (! $record) {
-                return $payment;                                   // nothing at ClickPesa yet
+                return $payment;
             }
 
             $status = strtoupper((string) ($record['status'] ?? ''));
@@ -137,7 +124,6 @@ class PaymentService
                 return $payment;
             }
 
-            // PROCESSING / PENDING / anything else: not paid yet.
             $payment->update($base + ['status' => in_array($status, self::PENDING_STATUSES, true) ? 'processing' : $payment->status]);
 
             return $payment;
@@ -151,7 +137,6 @@ class PaymentService
         $collected = $base['collected_amount'];
 
         if ($currency !== 'TZS' || $collected === null || $collected !== (int) $payment->amount) {
-            // Money moved but not what we asked for: never auto-accept; close the attempt and hand to staff.
             $payment->update(['status' => 'failed', 'verified_at' => now(), 'provider_response' => $record + ['_lincare' => 'amount_or_currency_mismatch']] + $base);
             $this->workflow->flag($order, "Payment {$payment->reference} reported {$currency} ".($collected ?? '?')
                 .' but the order total is TZS '.$payment->amount.'. Check ClickPesa before confirming.');
@@ -163,7 +148,6 @@ class PaymentService
         DB::transaction(function () use ($payment, $order, $base, &$lateOrder) {
             $payment->update($base + ['status' => 'paid', 'verified_at' => now()]);
             $order->forceFill(['payment_status' => 'paid', 'paid_at' => now(), 'payment_method' => 'clickpesa'])->save();
-            // Other open attempts for the same order can no longer be used.
             $order->payments()->whereKeyNot($payment->id)->whereIn('status', ['pending', 'processing'])->update(['status' => 'cancelled']);
             $lateOrder = $order->status === 'cancelled';
         });
@@ -174,7 +158,6 @@ class PaymentService
         if ($order->status === 'pending_payment') {
             $this->workflow->transition($order, 'awaiting_customer_care_confirmation', null, 'Payment verified with ClickPesa ('.$payment->reference.')');
         } elseif ($lateOrder) {
-            // Paid after the window closed and stock was released.
             if ($this->workflow->reinstateAfterLatePayment($order)) {
                 $this->notifier->customer($order->refresh(), 'payment_verified');
                 $this->notifier->staff($order, 'paid_order_needs_confirmation');
@@ -187,7 +170,6 @@ class PaymentService
         return $payment;
     }
 
-    /** The record for our reference, preferring a successful one. */
     private function pickRecord(array $records, string $reference): ?array
     {
         $mine = array_values(array_filter($records, fn ($r) => is_array($r) && ($r['orderReference'] ?? null) === $reference));

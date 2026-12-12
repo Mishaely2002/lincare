@@ -20,10 +20,6 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
-/**
- * Customer Care queue: active orders whose delivery location is not yet
- * confirmed. One click calls the customer (tel: link); "Open" records the result.
- */
 class LocationConfirmations extends Page implements HasTable
 {
     use InteractsWithTable;

@@ -14,7 +14,6 @@ return new class extends Migration
             $table->string('original_filename');
             $table->string('path');
             $table->enum('mode', ['create', 'update', 'upsert'])->default('upsert');
-            // uploaded -> validating -> validated -> importing -> completed | completed_with_errors | failed
             $table->string('status', 30)->default('uploaded');
             $table->unsignedInteger('total_rows')->default(0);
             $table->unsignedInteger('valid_rows')->default(0);
@@ -36,7 +35,7 @@ return new class extends Migration
             $table->enum('status', ['valid', 'invalid', 'imported', 'failed'])->default('valid');
             $table->json('errors')->nullable();
             $table->json('warnings')->nullable();
-            $table->json('changes')->nullable(); // before/after for updates
+            $table->json('changes')->nullable();
             $table->foreignId('product_id')->nullable()->constrained()->nullOnDelete();
             $table->timestamps();
             $table->index(['product_import_id', 'status']);

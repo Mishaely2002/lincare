@@ -35,7 +35,6 @@ class UserResource extends Resource
 
     protected static ?int $navigationSort = 1;
 
-    /** Roles the current user may grant. */
     public static function assignableRoles(): array
     {
         $labels = Access::roleLabels();

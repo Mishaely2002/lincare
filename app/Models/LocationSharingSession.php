@@ -7,7 +7,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/** Customer-controlled live location sharing for one order (works only while the customer's page is open). */
 class LocationSharingSession extends Model
 {
     public const STATUSES = [
@@ -51,7 +50,6 @@ class LocationSharingSession extends Model
         return $this->hasMany(LocationUpdate::class, 'session_id');
     }
 
-    /** Active and not yet past its expiry time. */
     public function scopeLive(Builder $query): Builder
     {
         return $query->where('status', 'active')->where('expires_at', '>', now());

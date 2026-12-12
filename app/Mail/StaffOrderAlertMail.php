@@ -11,7 +11,6 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 
-/** Internal alert for Customer Care / staff. Links go to the (login-protected) admin panel. */
 class StaffOrderAlertMail extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels, TracksEmailLog;
@@ -41,7 +40,6 @@ class StaffOrderAlertMail extends Mailable implements ShouldQueue
     {
         $title = self::EVENTS[$this->event] ?? 'Order update';
 
-        // Customer Care payment alert uses the business's agreed subject format.
         return new Envelope(subject: $this->event === 'paid_order_needs_confirmation'
             ? $title.' – '.$this->order->order_number
             : '['.$title.'] #'.$this->order->order_number);

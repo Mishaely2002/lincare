@@ -1,9 +1,3 @@
-/*
- * Product image gallery with zoom. No dependencies.
- *  Desktop: hover magnifier lens using the ORIGINAL image, thumbnails, arrows.
- *  All devices: fullscreen viewer with zoom in/out buttons, wheel zoom, drag to pan,
- *  pinch-to-zoom, double-tap zoom, swipe between images, keyboard (← → + − Esc).
- */
 (() => {
     'use strict';
 
@@ -18,7 +12,6 @@
         const canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
         let index = 0;
 
-        // Preload originals so zoom is sharp immediately.
         images.forEach((im) => { const i = new Image(); i.src = im.src; });
 
         const show = (i) => {
@@ -32,7 +25,6 @@
         root.querySelector('[data-prev]')?.addEventListener('click', () => show(index - 1));
         root.querySelector('[data-next]')?.addEventListener('click', () => show(index + 1));
 
-        // Hover magnifier (desktop only). Uses the displayed image's real rendered box.
         if (canHover && lens) {
             const ZOOM = 2.6;
             const renderedBox = () => {
@@ -57,7 +49,6 @@
             stage.addEventListener('mouseleave', () => { lens.hidden = true; });
         }
 
-        // Swipe on the main image (touch).
         let sx = null;
         stage.addEventListener('touchstart', (e) => { if (e.touches.length === 1) sx = e.touches[0].clientX; }, { passive: true });
         stage.addEventListener('touchend', (e) => {
@@ -67,7 +58,6 @@
             if (Math.abs(dx) > 50 && images.length > 1) show(index + (dx < 0 ? 1 : -1));
         }, { passive: true });
 
-        // ── Fullscreen viewer ───────────────────────────────
         const open = () => {
             const box = document.createElement('div');
             box.className = 'fixed inset-0 z-[1000] flex flex-col bg-deep/95 text-white';
@@ -137,7 +127,6 @@
             fsStage.addEventListener('wheel', (e) => { e.preventDefault(); zoomTo(scale * (e.deltaY < 0 ? 1.15 : 1 / 1.15)); }, { passive: false });
             fsStage.addEventListener('dblclick', () => zoomTo(scale > 1 ? 1 : 2.5));
 
-            // Pointer events: drag to pan, pinch to zoom, double-tap, swipe.
             const pts = new Map();
             let startDist = 0, startScale = 1, last = null, lastTap = 0, swipeStart = null;
             fsStage.addEventListener('pointerdown', (e) => {

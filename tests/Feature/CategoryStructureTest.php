@@ -13,7 +13,6 @@ class CategoryStructureTest extends TestCase
 {
     public function test_apply_categories_replaces_tree_with_the_official_fourteen(): void
     {
-        // An old-style tree with products.
         $grains = Category::factory()->create(['name' => 'Grains & Cereals']);
         $rice = Category::factory()->create(['name' => 'Rice', 'parent_id' => $grains->id]);
         $bev = Category::factory()->create(['name' => 'Beverages']);
@@ -24,7 +23,7 @@ class CategoryStructureTest extends TestCase
         $p3 = Product::factory()->create(['category_id' => $fruit->id]);
 
         $this->artisan('lincare:apply-categories')->assertSuccessful();
-        $this->artisan('lincare:apply-categories')->assertSuccessful(); // idempotent
+        $this->artisan('lincare:apply-categories')->assertSuccessful();
 
         $active = Category::orderBy('sort_order')->get();
         $this->assertSame(array_keys(CatalogueCategories::LIST), $active->pluck('code')->all(), 'Exactly the 14 official categories, in order');

@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/** A GPS pin shared for an order (customer at checkout / on the order page, or entered by Customer Care). */
 class DeliveryGpsLocation extends Model
 {
     public const STATUSES = [
@@ -68,7 +67,6 @@ class DeliveryGpsLocation extends Model
         };
     }
 
-    /** Point for maps / JSON (only ever sent to authorised viewers). */
     public function toMapPoint(): array
     {
         return [

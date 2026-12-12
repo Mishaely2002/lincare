@@ -22,7 +22,6 @@ class CategoryObserver
     {
         AuditLogger::logChanges('category.updated', $category);
 
-        // Visibility of a category affects whether its products may appear in search.
         if ($category->wasChanged('is_active') || $category->wasChanged('parent_id')) {
             $ids = $category->children()->pluck('id')->push($category->id);
             Product::whereIn('category_id', $ids)->chunkById(200, function ($products) {

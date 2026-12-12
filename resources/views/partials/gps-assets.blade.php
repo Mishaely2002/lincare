@@ -1,4 +1,3 @@
-{{-- Leaflet (self-hosted, BSD-2) + LinCare map scripts. Include once per page that shows a map. --}}
 @once
     <link rel="stylesheet" href="{{ asset('vendor/leaflet/leaflet.css') }}" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=">
     <link rel="stylesheet" href="{{ asset('css/lincare-map.css') }}?v={{ @filemtime(public_path('css/lincare-map.css')) }}">

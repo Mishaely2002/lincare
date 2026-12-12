@@ -6,7 +6,6 @@ use App\Filament\Resources\Products\ProductResource;
 use App\Models\Product;
 use Filament\Widgets\Widget;
 
-/** "Products Management": a scrollable strip of recent products with price and stock state. */
 class ProductsShowcase extends Widget
 {
     protected static ?int $sort = -5;

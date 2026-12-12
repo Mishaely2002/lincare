@@ -1,16 +1,6 @@
-{{--
-    Branded LinCare Supermarket email layout (all notification emails).
-    Design: logo header with blue/red wave → blue bell bar → light-blue message
-    panel → cart illustration → red/blue divider → blue wave footer with
-    click-to-call / email / website icons.
-    Table-based with inline styles for Gmail/Outlook. Every image is embedded
-    (CID), so it shows even when the site is not publicly reachable; artwork is
-    PNG because email clients do not display SVG.
---}}
 @php
     $img = fn (string $file) => isset($message) ? $message->embed(public_path($file)) : asset($file);
     $art = fn (string $name) => $img('images/email/'.$name.'.png');
-    // Padding-trimmed copy of the client logo (same artwork, not recoloured) — as in the admin panel.
     $logoSrc = $img('images/logo-wide.png');
     $blue = '#0B2FC9'; $red = '#E80909'; $deep = '#08085A'; $page = '#E9EEFB'; $panel = '#EEF3FF'; $muted = '#5B5F77';
     $w = $width ?? 600;
@@ -35,7 +25,6 @@
         <tr>
             <td align="center" style="padding:24px 10px;">
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:{{ $w }}px;background:#ffffff;border-radius:20px;overflow:hidden;box-shadow:0 12px 32px -16px rgba(8,8,90,.35);">
-                    {{-- Header: logo + cart watermark --}}
                     <tr>
                         <td style="background:#F4F7FF;padding:20px 26px 0;">
                             <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
@@ -54,7 +43,6 @@
                     </tr>
                     <tr><td style="font-size:0;line-height:0;"><img src="{{ $art('header-wave') }}" width="{{ $w }}" alt="" style="display:block;border:0;width:100%;height:auto;"></td></tr>
 
-                    {{-- Blue bell bar --}}
                     <tr>
                         <td style="padding:6px 22px 0;">
                             <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
@@ -67,7 +55,6 @@
                         </td>
                     </tr>
 
-                    {{-- Message panel --}}
                     <tr>
                         <td style="padding:16px 22px 0;">
                             <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
@@ -80,7 +67,6 @@
                         </td>
                     </tr>
 
-                    {{-- Illustration + divider --}}
                     <tr>
                         <td align="center" style="padding:14px 22px 0;font-size:0;line-height:0;">
                             <img src="{{ $art('cart') }}" width="190" height="88" alt="" style="display:block;border:0;width:190px;height:88px;margin:0 auto;">
@@ -92,7 +78,6 @@
                         </td>
                     </tr>
 
-                    {{-- Footer --}}
                     <tr><td style="font-size:0;line-height:0;"><img src="{{ $art('footer-wave') }}" width="{{ $w }}" alt="" style="display:block;border:0;width:100%;height:auto;"></td></tr>
                     <tr>
                         <td bgcolor="{{ $blue }}" style="background:{{ $blue }};padding:4px 26px 26px;color:#ffffff;">

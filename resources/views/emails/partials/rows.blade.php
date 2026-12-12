@@ -1,4 +1,3 @@
-{{-- A titled block of label/value rows. A third element makes the value a link (tel:, mailto:, https:). --}}
 <p style="margin:20px 0 6px;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#0B2FC9;">{{ $heading }}</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;line-height:1.6;background:#ffffff;border-radius:12px;">
     @foreach ($rows as $row)

@@ -19,7 +19,6 @@ abstract class TestCase extends BaseTestCase
         Filament::setCurrentPanel(Filament::getPanel('admin'));
     }
 
-    /** Customer Care has confirmed the delivery location by phone (required before dispatch). */
     protected function confirmLocation(\App\Models\Order $order): void
     {
         \App\Models\DeliveryLocationConfirmation::updateOrCreate(['order_id' => $order->id], [
@@ -32,10 +31,6 @@ abstract class TestCase extends BaseTestCase
         $order->unsetRelation('locationConfirmation');
     }
 
-    /**
-     * A new customer registers, opens the activation link from the email, then signs in.
-     * Returns the sign-in response (it redirects to where they were going).
-     */
     protected function registerActivateAndSignIn(array $data): \Illuminate\Testing\TestResponse
     {
         $this->post(route('register'), $data + ['password_confirmation' => $data['password']])

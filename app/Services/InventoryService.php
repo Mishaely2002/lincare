@@ -9,19 +9,11 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
-/**
- * All stock changes go through here: row-locked, transactional, and
- * recorded in the append-only inventory_movements ledger.
- */
 class InventoryService
 {
-    /** Types whose quantity is always added / always removed. */
     private const INBOUND = ['received', 'returned', 'import'];
     private const OUTBOUND = ['sold', 'damaged'];
 
-    /**
-     * @param  int  $quantity  Positive for inbound/outbound types; signed for 'adjustment'.
-     */
     public function record(Product $product, string $type, int $quantity, ?string $reason = null, ?User $user = null, ?string $reference = null): InventoryMovement
     {
         if (! array_key_exists($type, InventoryMovement::TYPES)) {
@@ -45,7 +37,6 @@ class InventoryService
         $movement = DB::transaction(function () use ($product, $type, $delta, $reason, $user, $reference) {
             Inventory::firstOrCreate(['product_id' => $product->id], ['quantity_on_hand' => 0]);
 
-            /** @var Inventory $inventory */
             $inventory = Inventory::where('product_id', $product->id)->lockForUpdate()->firstOrFail();
 
             $newBalance = $inventory->quantity_on_hand + $delta;
@@ -77,7 +68,6 @@ class InventoryService
             'reason' => $reason,
         ]);
 
-        // Keep the derived search index's availability flag fresh.
         $product->unsetRelation('inventory');
         if ($product->shouldBeSearchable()) {
             $product->searchable();
@@ -86,10 +76,6 @@ class InventoryService
         return $movement;
     }
 
-    /**
-     * Hold stock for an unpaid/unfulfilled order. Row-locked so two checkouts
-     * can never reserve the same units. Call inside the order transaction.
-     */
     public function reserve(Product $product, int $quantity): void
     {
         DB::transaction(function () use ($product, $quantity) {
@@ -105,7 +91,6 @@ class InventoryService
         $this->refreshIndex($product);
     }
 
-    /** Give reserved stock back (order cancelled or payment window expired). */
     public function release(Product $product, int $quantity): void
     {
         DB::transaction(function () use ($product, $quantity) {
@@ -117,7 +102,6 @@ class InventoryService
         $this->refreshIndex($product);
     }
 
-    /** Reserved stock physically leaves the store: deduct on-hand and the reservation together. */
     public function fulfil(Product $product, int $quantity, string $reference): void
     {
         DB::transaction(function () use ($product, $quantity, $reference) {
@@ -149,7 +133,6 @@ class InventoryService
         rescue(fn () => $product->shouldBeSearchable() ? $product->searchable() : null, report: false);
     }
 
-    /** Set an absolute stock count (stock-take); records the difference as an adjustment. */
     public function setCount(Product $product, int $counted, string $reason, ?User $user = null): ?InventoryMovement
     {
         $current = (int) ($product->inventory()->value('quantity_on_hand') ?? 0);

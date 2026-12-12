@@ -17,21 +17,9 @@ use App\Support\Money;
 use App\Support\Phone;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification as FilamentNotification;
-use Illuminate\Mail\Mailable;
 
-/**
- * Builds the content of one event for one audience. The same content feeds
- * both channels (email + dashboard), so they always show the same facts.
- *
- * Privacy:
- * - customer telephone/address go only to Customer Care and the assigned rider
- * - Market Boss messages carry business figures, not customer contact details
- * - rider dashboard notifications store NO customer details: the rider pages
- *   show them live, and only while the order is still assigned to that rider
- */
 class MessageBuilder
 {
-    /** Engine type → existing StaffOrderAlertMail event (Customer Care emails). */
     public const STAFF_MAIL_EVENTS = [
         'payment.received' => 'paid_order_needs_confirmation',
         'payment.late' => 'late_payment',
@@ -43,9 +31,6 @@ class MessageBuilder
         'refund.completed' => 'refund_completed',
     ];
 
-    /**
-     * @return array{0: ?Mailable, 1: string} mailable + email-log type
-     */
     public function mailable(NotificationEvent $event, string $audience, ?User $user): array
     {
         $order = $event->order;
@@ -73,7 +58,6 @@ class MessageBuilder
         return [new EventNotificationMail($event, $audience), $event->type];
     }
 
-    /** Laravel database notification data in Filament's format (+ LinCare metadata under "lc"). */
     public function database(NotificationEvent $event, string $audience, User $user): array
     {
         $c = $this->content($event, $audience);
@@ -82,7 +66,7 @@ class MessageBuilder
         foreach ($c['sections'] as $section) {
             foreach ($section['rows'] as $row) {
                 if ($audience === 'rider' || count($rows) >= 8) {
-                    break 2;                                  // riders: no stored customer details; others: keep it short
+                    break 2;
                 }
                 $rows[] = '<strong>'.e($row[0]).':</strong> '.e($row[1]);
             }
@@ -120,12 +104,6 @@ class MessageBuilder
         return $message;
     }
 
-    /**
-     * @return array{title:string, eyebrow:string, greeting:?string, intro:string, summary:string,
-     *     sections: list<array{heading:string, rows: list<array{0:string,1:string,2?:?string}>}>,
-     *     call: ?array{label:string, tel:string, display:string}, action: ?array{label:string, url:string},
-     *     note: ?string, icon:string, color:string, subject:string}
-     */
     public function content(NotificationEvent $event, string $audience): array
     {
         $order = $event->order?->loadMissing(['items', 'locationConfirmation', 'rider.user', 'successfulPayment']);
@@ -267,8 +245,6 @@ class MessageBuilder
         return $c;
     }
 
-    // ── Event-specific content ───────────────────────────────────
-
     private function orderAlert(NotificationEvent $event, ?Order $order, string $audience): array
     {
         $title = StaffOrderAlertMail::EVENTS[self::STAFF_MAIL_EVENTS[$event->type] ?? ''] ?? NotificationCatalog::label($event->type);
@@ -404,7 +380,6 @@ class MessageBuilder
         ];
     }
 
-    /** GPS events. Coordinates are never written into emails or notification texts — the links open the secured map. */
     private function gpsContent(NotificationEvent $event, ?Order $order, string $audience): array
     {
         $pin = \App\Models\DeliveryGpsLocation::find($event->value('gps_location_id'));
@@ -477,9 +452,6 @@ class MessageBuilder
         };
     }
 
-    // ── Sections ─────────────────────────────────────────────────
-
-    /** @param array<string, ?string> $extra */
     private function customerSection(?Order $order, ?User $user, array $extra = [], ?string $phoneOverride = null): array
     {
         $phone = $phoneOverride ?: ($order?->customer_phone ?? $user?->phone);
@@ -538,7 +510,6 @@ class MessageBuilder
         ]))];
     }
 
-    /** @param array<string, ?string> $extra */
     private function salesSection(?Order $order, array $extra = []): array
     {
         $rows = [
@@ -555,15 +526,11 @@ class MessageBuilder
         return ['heading' => 'Sale', 'rows' => $rows];
     }
 
-    // ── Helpers ──────────────────────────────────────────────────
-
-    /** @return array{0:string,1:string,2:?string} */
     private function phoneRow(string $label, ?string $phone): array
     {
         return filled($phone) ? [$label, trim($phone), Phone::tel($phone)] : [$label, '—', null];
     }
 
-    /** @return ?array{label:string, tel:string, display:string} */
     private function call(?string $phone, string $label): ?array
     {
         $tel = Phone::tel($phone);

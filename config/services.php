@@ -2,18 +2,6 @@
 
 return [
 
-    /*
-    |--------------------------------------------------------------------------
-    | Third Party Services
-    |--------------------------------------------------------------------------
-    |
-    | This file is for storing the credentials for third party services such
-    | as Mailgun, Postmark, AWS and more. This file provides the de facto
-    | location for this type of information, allowing packages to have
-    | a conventional file to locate the various service credentials.
-    |
-    */
-
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],
@@ -35,17 +23,10 @@ return [
         ],
     ],
 
-    /*
-     * ClickPesa hosted checkout (https://docs.clickpesa.com). Server-side only:
-     * these values are never sent to the browser. ClickPesa has no sandbox;
-     * credentials come from a KYC-verified merchant account (Settings → Developers).
-     * The Return URL and webhook URL are configured in the ClickPesa dashboard.
-     */
     'clickpesa' => [
         'base_url' => env('CLICKPESA_BASE_URL', 'https://api.clickpesa.com/third-parties'),
         'client_id' => env('CLICKPESA_CLIENT_ID'),
         'api_key' => env('CLICKPESA_API_KEY'),
-        // Optional: only if checksum is enabled on the ClickPesa application.
         'checksum_key' => env('CLICKPESA_CHECKSUM_KEY'),
         'timeout' => (int) env('CLICKPESA_TIMEOUT', 20),
     ],

@@ -12,10 +12,6 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 
-/**
- * Generic branded email for a notification-engine event. Content comes from
- * MessageBuilder, the same source as the dashboard notification.
- */
 class EventNotificationMail extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels, TracksEmailLog;

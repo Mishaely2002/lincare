@@ -10,12 +10,6 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Replaces the category tree with the official 14 categories (flat, with codes).
- * Matching old categories are renamed (keeps links/history); products from all
- * other categories are moved; the remaining old categories are removed.
- * Idempotent: safe to run again.
- */
 class ApplyCategories extends Command
 {
     protected $signature = 'lincare:apply-categories {--dry-run : Show what would change without saving}';
@@ -29,7 +23,6 @@ class ApplyCategories extends Command
 
         DB::beginTransaction();
         try {
-            // 1. Create or reuse the 14 official categories (all top-level).
             $official = [];
             $sort = 10;
             foreach (CatalogueCategories::LIST as $code => [$name, $sw, $examples]) {
@@ -57,7 +50,6 @@ class ApplyCategories extends Command
             }
             $officialIds = collect($official)->pluck('id')->all();
 
-            // 2. Move products out of every non-official category.
             $moved = 0;
             Category::withTrashed()->whereNotIn('id', $officialIds)->with('parent')->get()
                 ->each(function (Category $old) use ($official, &$moved) {
@@ -67,7 +59,6 @@ class ApplyCategories extends Command
                     $moved += Product::withTrashed()->where('category_id', $old->id)->update(['category_id' => $official[$code]->id]);
                 });
 
-            // 3. Remove the old categories (children first; they are now empty).
             $removed = Category::whereNotIn('id', $officialIds)->orderByRaw('parent_id IS NULL')->get();
             foreach ($removed as $old) {
                 $old->delete();

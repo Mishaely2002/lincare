@@ -9,10 +9,6 @@ use Filament\Widgets\ChartWidget;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Share of paid sales by top-level category for the period. Before any sales
- * exist it shows how the published catalogue is spread across categories.
- */
 class TopCategoriesChart extends ChartWidget
 {
     use InteractsWithPageFilters;
@@ -52,7 +48,6 @@ class TopCategoriesChart extends ChartWidget
     {
         $p = DashboardPeriod::resolve($this->pageFilters);
 
-        // Revenue per top-level category (sub-categories roll up to their parent).
         $rows = DB::table('order_items')
             ->join('orders', 'orders.id', '=', 'order_items.order_id')
             ->join('products', 'products.id', '=', 'order_items.product_id')

@@ -14,7 +14,6 @@ class OrderItem extends Model
         'order_id', 'product_id', 'product_name', 'sku', 'unit_label', 'quantity', 'unit_price', 'line_total',
     ];
 
-    /** Name as it was when ordered (falls back to the live product for older rows). */
     public function getDisplayNameAttribute(): string
     {
         return $this->product_name ?: ($this->product?->name ?? 'Item');
@@ -37,15 +36,5 @@ class OrderItem extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class)->withTrashed();
-    }
-
-    public function getFormattedUnitPriceAttribute(): string
-    {
-        return \App\Support\Money::format($this->unit_price);
-    }
-
-    public function getFormattedLineTotalAttribute(): string
-    {
-        return \App\Support\Money::format($this->line_total);
     }
 }

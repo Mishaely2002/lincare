@@ -11,7 +11,6 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 
-/** Branded customer email for one order event (placed, paid, confirmed … refund). */
 class OrderStatusMail extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels, TracksEmailLog;
@@ -20,7 +19,6 @@ class OrderStatusMail extends Mailable implements ShouldQueue
 
     public array $backoff = [30, 120, 600];
 
-    /** event => [subject, heading, message] */
     public const EVENTS = [
         'payment_pending' => ['Your Lin Care Order Has Been Received', 'Your order is waiting for payment', 'We have reserved your items. Complete your ClickPesa payment to send the order to our team. Unpaid orders are cancelled automatically when the payment window closes.'],
         'payment_verified' => ['Payment Verified', 'Payment received — thank you!', 'We verified your payment with ClickPesa. Our Customer Care team will now confirm your order.'],

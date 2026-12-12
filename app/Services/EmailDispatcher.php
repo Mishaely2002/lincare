@@ -10,14 +10,8 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
 
-/**
- * Single entry point for queued business emails:
- * validate recipient → (optional) de-duplicate → log → queue.
- * Never throws: an email problem must not break an order, payment or report.
- */
 class EmailDispatcher
 {
-    /** Admin on/off switches (Admin → Email notifications). Missing = on. */
     public const TOGGLES = [
         'notify_care_payments' => 'Payment received → Customer Care',
         'notify_daily_report' => 'Daily management report',
@@ -36,7 +30,6 @@ class EmailDispatcher
         return $value === null ? true : filter_var($value, FILTER_VALIDATE_BOOL);
     }
 
-    /** A safe, lower-cased address or null (also blocks header injection). */
     public static function cleanAddress(?string $email): ?string
     {
         $email = trim((string) $email);
@@ -47,7 +40,6 @@ class EmailDispatcher
         return mb_strtolower($email);
     }
 
-    /** @return list<string> unique valid addresses from a comma/semicolon/newline list */
     public static function parseList(?string $raw): array
     {
         $parts = preg_split('/[,;\s]+/', (string) $raw) ?: [];
@@ -55,9 +47,6 @@ class EmailDispatcher
         return array_values(array_unique(array_filter(array_map([self::class, 'cleanAddress'], $parts))));
     }
 
-    /**
-     * @param  array{order_id?:?int, payment_id?:?int, reporting_date?:?string, notification_event_id?:?int}  $refs
-     */
     public function queue(Mailable $mail, ?string $recipient, string $type, array $refs = [], ?string $dedupeKey = null, ?int $retryOf = null): ?EmailLog
     {
         $to = self::cleanAddress($recipient);
@@ -82,7 +71,7 @@ class EmailDispatcher
                 'retry_of_id' => $retryOf,
             ]);
         } catch (UniqueConstraintViolationException) {
-            return null;                                       // already sent once — no duplicates
+            return null;
         } catch (Throwable $e) {
             Log::error('Email log could not be written', ['type' => $type, 'error' => $e->getMessage()]);
             report($e);
@@ -101,7 +90,6 @@ class EmailDispatcher
         return $log->fresh();
     }
 
-    /** Re-queue a failed email as a new log row linked to the original. */
     public function retry(EmailLog $log): ?EmailLog
     {
         $class = $log->mailable;

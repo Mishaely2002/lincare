@@ -34,7 +34,6 @@ class OrderWorkflowTest extends TestCase
         $this->workflow = app(OrderWorkflow::class);
     }
 
-    /** A paid order awaiting Customer Care, with reserved stock. */
     private function paidOrder(int $qty = 2, int $stock = 10, ?Product $product = null): Order
     {
         $customer = $this->userWithRole(Access::CUSTOMER);
@@ -93,7 +92,6 @@ class OrderWorkflowTest extends TestCase
         $this->workflow->transition($order, 'ready_for_dispatch', $admin);
         $this->workflow->assignRider($order->refresh(), $rider, $admin);
 
-        // Rider starts → stock leaves the store, customer gets a code.
         $this->actingAs($rider->user)->post(route('rider.start', $order))->assertSessionHas('status');
         $order->refresh();
         $this->assertSame('out_for_delivery', $order->status);
@@ -102,7 +100,6 @@ class OrderWorkflowTest extends TestCase
         $this->assertMatchesRegularExpression('/^\d{6}$/', $order->delivery_otp);
         Mail::assertQueued(OrderStatusMail::class, fn ($m) => $m->event === 'out_for_delivery');
 
-        // Failed attempt and re-dispatch: no second deduction.
         $this->post(route('rider.failed', $order), ['note' => 'Customer not home'])->assertRedirect(route('rider.show', $order));
         $this->post(route('rider.start', $order->refresh()));
         $this->assertSame(8, $product->inventory()->value('quantity_on_hand'));
@@ -115,7 +112,6 @@ class OrderWorkflowTest extends TestCase
         $this->post(route('rider.deliver', $order), ['otp' => $otp])->assertRedirect(route('rider.index'));
         $this->assertSame('delivered', $order->fresh()->status);
 
-        // Customer confirms receipt.
         $this->actingAs($order->user)->get(route('account.orders.show', $order))->assertOk()->assertSee('Did you receive everything?');
         $this->post(route('account.orders.received', $order))->assertSessionHas('status');
         $order->refresh();
@@ -153,7 +149,7 @@ class OrderWorkflowTest extends TestCase
         $this->actingAs($other->user)->get(route('rider.show', $order))->assertNotFound();
         $this->actingAs($other->user)->post(route('rider.start', $order))->assertNotFound();
         $this->actingAs($mine->user)->get(route('rider.show', $order))->assertOk()
-            ->assertSee('Wazo Road')->assertDontSee('TSh');           // no prices for riders
+            ->assertSee('Wazo Road')->assertDontSee('TSh');
 
         $customer = $this->userWithRole(Access::CUSTOMER);
         $this->actingAs($customer)->get(route('rider.index'))->assertForbidden();
@@ -192,10 +188,8 @@ class OrderWorkflowTest extends TestCase
         $this->assertNotNull($order->cancellation_requested_at);
         $this->assertNotNull($order->flagged_at);
         $this->expectException(DomainException::class);
-        $this->workflow->transition($order, 'confirmed');   // must resolve the flag first
+        $this->workflow->transition($order, 'confirmed');
     }
-
-    // ── Admin panel & permissions ─────────────────────────────
 
     public function test_admin_pages_render(): void
     {

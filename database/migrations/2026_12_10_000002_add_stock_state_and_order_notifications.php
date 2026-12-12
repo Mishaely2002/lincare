@@ -8,15 +8,12 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // none → reserved (checkout) → deducted (left the store) | released (cancelled/expired).
-        // Guarantees stock is never deducted or released twice for one order.
         Schema::table('orders', function (Blueprint $table) {
             $table->string('stock_state', 12)->default('none')->after('pricing_snapshot');
             $table->string('status')->default('pending_payment')->change();
             $table->string('payment_method')->default('clickpesa')->change();
         });
 
-        // One row per (order, event, recipient): stops duplicate emails.
         Schema::create('order_notifications', function (Blueprint $table) {
             $table->id();
             $table->foreignId('order_id')->constrained()->cascadeOnDelete();

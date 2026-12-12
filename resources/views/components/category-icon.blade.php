@@ -1,4 +1,3 @@
-{{-- Colourful category illustrations (inline SVG, no external assets). --}}
 @props(['code' => null, 'class' => 'size-12'])
 @php
 $B = '#0500FE'; $R = '#E80909'; $D = '#08085A'; $Y = '#FFB703'; $G = '#2BA84A'; $O = '#F77F00'; $L = '#DCE3FF'; $W = '#FFFFFF'; $Br = '#C77D3A';

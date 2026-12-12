@@ -42,7 +42,6 @@ class EmailTest extends TestCase
         $html = (new WelcomeMail(new User(['name' => 'Asha Mohamed', 'email' => 'asha@example.com'])))->render();
 
         $this->assertStringContainsString('Asante, Asha!', $html);
-        // Logo is embedded in the email itself (inline data in previews, an attached CID image when sent).
         $this->assertMatchesRegularExpression('/<img src="(data:image\/png;base64,|cid:)[^"]+"[^>]*alt="LinCare Supermarket"/', $html);
         $this->assertStringContainsString('#0500FE', $html);
         $this->assertStringContainsString(route('shop.home'), $html);
@@ -63,7 +62,6 @@ class EmailTest extends TestCase
             $this->assertStringContainsString('reset-password/'.$n->token, $html);
             $this->assertStringContainsString('Reset my password', $html);
 
-            // The link in the email actually resets the password.
             $this->post(route('password.update'), [
                 'token' => $n->token, 'email' => 'juma@example.com',
                 'password' => 'newpass123', 'password_confirmation' => 'newpass123',

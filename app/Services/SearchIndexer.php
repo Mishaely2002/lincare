@@ -9,19 +9,12 @@ use Illuminate\Support\Facades\Log;
 use Laravel\Scout\EngineManager;
 use Throwable;
 
-/**
- * Builds the product index from MySQL (the source of truth).
- *
- * A rebuild fills a temporary index, then atomically swaps it with the live
- * one, so customers never see an empty or half-built index.
- */
 class SearchIndexer
 {
     public const STATUS_KEY = 'search_last_rebuild';
 
     public function __construct(private EngineManager $engines) {}
 
-    /** @return array{indexed: int, seconds: float} */
     public function rebuild(?callable $progress = null): array
     {
         $lock = Cache::lock('search-rebuild', 1800);
@@ -37,7 +30,6 @@ class SearchIndexer
         try {
             $say = $progress ?? fn () => null;
 
-            // Live index must exist for the swap.
             if (! $this->indexExists($live)) {
                 $client->waitForTask($client->createIndex($live, ['primaryKey' => 'id'])['taskUid']);
             }
@@ -59,7 +51,6 @@ class SearchIndexer
                     $count += count($docs);
                 });
             if ($last !== null) {
-                // Generous timeout: with semantic search on, every product is embedded locally.
                 $task = $client->waitForTask($last, 1800000, 200);
                 if (($task['status'] ?? '') !== 'succeeded') {
                     throw new \RuntimeException('Indexing failed: '.($task['error']['message'] ?? 'unknown error'));
@@ -85,10 +76,6 @@ class SearchIndexer
         }
     }
 
-    /**
-     * Re-index only products whose ranking signals changed recently
-     * (sales, search clicks, add-to-carts) — keeps "popular" fresh cheaply.
-     */
     public function refreshRanking(int $hours = 2): int
     {
         $since = now()->subHours($hours);

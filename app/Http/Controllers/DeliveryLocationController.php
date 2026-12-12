@@ -8,18 +8,9 @@ use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-/**
- * GPS location endpoints (session-authenticated, CSRF-protected POSTs, JSON).
- * Coordinates travel only in request/response bodies — never in URLs.
- *  - Customer: share / replace a pin, start / update / stop live sharing (own orders only).
- *  - Rider: location feed of an assigned, active delivery.
- *  - Customer Care: location feed of any order.
- */
 class DeliveryLocationController extends Controller
 {
     public function __construct(private GpsLocationService $gps) {}
-
-    // ── Customer ─────────────────────────────────────────────────
 
     public function share(Request $request, Order $order)
     {
@@ -69,7 +60,6 @@ class DeliveryLocationController extends Controller
         try {
             $result = $this->gps->pushLive($order, $request->user(), $data);
         } catch (DomainException $e) {
-            // expired / stopped / ended → the page stops sharing; anything else is a bad point.
             $state = in_array($e->getMessage(), ['expired', 'stopped', 'ended'], true) ? $e->getMessage() : null;
 
             return response()->json([
@@ -99,8 +89,6 @@ class DeliveryLocationController extends Controller
         return response()->json(['ok' => true]);
     }
 
-    // ── Rider & Customer Care ────────────────────────────────────
-
     public function riderFeed(Request $request, Order $order): JsonResponse
     {
         abort_unless($this->gps->isAssignedRider($request->user(), $order), 404);
@@ -125,8 +113,6 @@ class DeliveryLocationController extends Controller
 
         return response()->json($data)->header('Cache-Control', 'no-store, private');
     }
-
-    // ── Helpers ──────────────────────────────────────────────────
 
     private function pointRules(): array
     {

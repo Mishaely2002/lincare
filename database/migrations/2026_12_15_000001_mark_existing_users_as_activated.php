@@ -3,11 +3,6 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
-/**
- * New customer accounts must be activated from an emailed link before signing in.
- * Accounts that existed before this rule (customers and staff) are treated as
- * already activated, so nobody is locked out by the change.
- */
 return new class extends Migration
 {
     public function up(): void
@@ -18,6 +13,5 @@ return new class extends Migration
 
     public function down(): void
     {
-        // Nothing to undo: activation dates are kept.
     }
 };

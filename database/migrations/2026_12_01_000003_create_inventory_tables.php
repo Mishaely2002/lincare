@@ -12,7 +12,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('product_id')->unique()->constrained()->cascadeOnDelete();
             $table->unsignedInteger('quantity_on_hand')->default(0);
-            $table->unsignedInteger('quantity_reserved')->default(0); // used by Phase 2 orders
+            $table->unsignedInteger('quantity_reserved')->default(0);
             $table->unsignedInteger('low_stock_threshold')->default(5);
             $table->timestamps();
         });
@@ -21,7 +21,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('product_id')->constrained()->cascadeOnDelete();
             $table->enum('type', ['received', 'sold', 'adjustment', 'damaged', 'returned', 'import']);
-            $table->integer('quantity'); // signed change
+            $table->integer('quantity');
             $table->unsignedInteger('balance_after');
             $table->string('reason')->nullable();
             $table->string('reference')->nullable();

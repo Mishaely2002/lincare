@@ -5,7 +5,6 @@ namespace App\Console\Commands;
 use App\Services\SearchIndexer;
 use Illuminate\Console\Command;
 
-/** Rebuilds the Meilisearch product index entirely from MySQL (the source of truth), with zero downtime. */
 class RebuildSearchIndex extends Command
 {
     protected $signature = 'lincare:search-rebuild {--ranking : Only refresh ranking signals (sales, clicks) of recently active products}';

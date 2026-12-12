@@ -20,19 +20,16 @@ class ListProductImports extends ListRecords
 {
     protected static string $resource = ProductImportResource::class;
 
-    /** CSV / Excel as reported by different browsers and operating systems. */
     private const SPREADSHEET_TYPES = [
         'text/csv', 'text/plain', 'text/x-csv', 'text/comma-separated-values', 'text/x-comma-separated-values',
         'application/csv', 'application/x-csv', 'application/vnd.ms-excel', 'application/octet-stream',
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     ];
 
-    /** ZIP as reported by different browsers and operating systems. */
     private const ZIP_TYPES = [
         'application/zip', 'application/x-zip-compressed', 'application/x-zip', 'multipart/x-zip', 'application/octet-stream',
     ];
 
-    /** The smaller of our own limit and what this server's PHP accepts (upload_max_filesize / post_max_size), in KB. */
     public static function uploadLimitKb(int $ownLimitKb): int
     {
         $toKb = function (string $v): int {
@@ -75,8 +72,6 @@ class ListProductImports extends ListRecords
                 ->schema([
                     FileUpload::make('file')->label('CSV or Excel file')->required()
                         ->disk('local')->directory('imports')->visibility('private')
-                        // Browsers report CSV files differently (depends on the programs installed), so accept
-                        // all the usual types; the file extension is checked again when the import is created.
                         ->acceptedFileTypes(self::SPREADSHEET_TYPES)
                         ->maxSize(self::uploadLimitKb(20480))->storeFileNamesIn('original_filename')
                         ->helperText(fn () => 'This server accepts files up to '.self::uploadLimitLabel().'.')
@@ -114,8 +109,6 @@ class ListProductImports extends ListRecords
                         'status' => 'uploaded',
                     ]);
                     AuditLogger::log('import.uploaded', $import, null, ['file' => $import->original_filename, 'mode' => $import->mode]);
-                    // Checked straight after this response is sent, so it also works on shared hosting
-                    // where no queue worker is running.
                     ValidateProductImport::dispatchAfterResponse($import);
 
                     $this->redirect(ProductImportResource::getUrl('view', ['record' => $import]));

@@ -8,11 +8,9 @@
 @endpush
 
 @section('content')
-{{-- ── Hero carousel: brand slide + admin promotions ─────────────── --}}
 <section class="container-site pt-5" aria-roledescription="carousel" aria-label="Featured" data-carousel>
     <div class="relative overflow-hidden rounded-3xl bg-light shadow-[var(--shadow-card)]">
         <div class="flex transition-transform duration-500 ease-out" data-track>
-            {{-- Slide 1: brand hero --}}
             <div class="relative min-h-[300px] w-full shrink-0 sm:min-h-[380px] lg:min-h-[420px]" role="group" aria-roledescription="slide" aria-label="1 of {{ 1 + $promotions->count() }}">
                 <picture>
                     <source type="image/webp" srcset="{{ asset('images/hero-canned-basket-1100.webp') }} 1100w, {{ asset('images/hero-canned-basket-1920.webp') }} 1920w" sizes="100vw">
@@ -38,7 +36,6 @@
                 @endif
             </div>
 
-            {{-- Admin-managed promotions --}}
             @foreach ($promotions as $i => $promo)
                 <a href="{{ $promo->link_url ?: route('shop.catalogue') }}" class="relative flex min-h-[300px] w-full shrink-0 items-center overflow-hidden bg-gradient-to-br from-brand to-deep text-white sm:min-h-[380px] lg:min-h-[420px]"
                    role="group" aria-roledescription="slide" aria-label="{{ $i + 2 }} of {{ 1 + $promotions->count() }}">
@@ -69,7 +66,6 @@
     @endif
 </section>
 
-{{-- ── Shop by categories ─────────────────────────────────────────── --}}
 <section class="container-site pt-10">
     <div class="flex items-center justify-between gap-4">
         <h2 class="flex items-center gap-2 text-2xl"><x-lc-icon name="cart" class="size-7 text-[#0A1AA8]" /> Shop by Categories</h2>
@@ -102,7 +98,6 @@
                 </li>
             @endforeach
         </ul>
-        {{-- fade hints at the scroll edges --}}
         <span class="pointer-events-none absolute inset-y-0 right-0 w-8 rounded-r-2xl bg-gradient-to-l from-white"></span>
     </div>
     <script>
@@ -115,7 +110,6 @@
     </script>
 </section>
 
-{{-- ── Special offers + cart summary ─────────────────────────────── --}}
 @php $offerList = $offers->isNotEmpty() ? $offers : $featured->merge($newest)->unique('id')->take(4); @endphp
 <section class="container-site pt-10">
     <div class="grid gap-5 lg:grid-cols-[1fr_380px]">
@@ -160,7 +154,6 @@
             @endif
         </div>
 
-        {{-- Cart summary --}}
         <aside class="card self-start p-5" aria-label="Your cart summary">
             <div class="flex items-center justify-between">
                 <h2 class="flex items-center gap-2 text-lg"><x-lc-icon name="cart" class="size-6 text-deep" /> Your Cart Summary</h2>
@@ -204,7 +197,6 @@
     </div>
 </section>
 
-{{-- ── Featured / recently added (kept from the previous home page) ── --}}
 @if ($featured->isNotEmpty())
 <section class="container-site pt-12">
     <div class="flex items-center justify-between gap-4">
@@ -229,7 +221,6 @@
 </section>
 @endif
 
-{{-- ── Service strip ─────────────────────────────────────────────── --}}
 <section class="container-site py-10">
     <div class="grid gap-4 rounded-3xl bg-brand-50/70 px-5 py-5 sm:grid-cols-3 sm:px-8">
         <div class="flex items-center gap-3">

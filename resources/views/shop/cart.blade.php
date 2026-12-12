@@ -67,7 +67,6 @@
                 </dl>
                 <div class="flex justify-between border-t border-line pt-4 text-lg"><span class="font-bold">Subtotal</span><span class="price">{{ \App\Support\Money::format($subtotal) }}</span></div>
 
-                {{-- Free-delivery progress (Dar es Salaam, threshold from Store settings) --}}
                 @include('shop.partials.delivery-progress', ['delivery' => $delivery])
 
                 <a href="{{ route('cart.continue') }}" class="btn btn-red w-full" data-testid="cart-checkout">

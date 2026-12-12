@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/** Stored snapshot of one business day's management report (Africa/Dar_es_Salaam). */
 class DailyReport extends Model
 {
     protected $fillable = ['report_date', 'data', 'generated_at', 'generated_by'];

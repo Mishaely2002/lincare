@@ -36,7 +36,7 @@ return new class extends Migration
             $table->foreignId('cart_id')->constrained()->cascadeOnDelete();
             $table->foreignId('product_id')->constrained()->cascadeOnDelete();
             $table->unsignedInteger('quantity');
-            $table->unsignedBigInteger('unit_price'); // price seen by customer when added (whole TZS)
+            $table->unsignedBigInteger('unit_price');
             $table->timestamps();
             $table->unique(['cart_id', 'product_id']);
         });

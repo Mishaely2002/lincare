@@ -62,7 +62,6 @@ class ViewProductImport extends ViewRecord
                 })
                 ->action(function () {
                     $this->record->update(['status' => 'importing']);
-                    // Runs straight after this response (no queue worker needed, e.g. on shared hosting).
                     CommitProductImport::dispatchAfterResponse($this->record, auth()->user());
                     Notification::make()->success()->title('Import started')->body('Press Refresh in a few seconds to see the result.')->send();
                 }),

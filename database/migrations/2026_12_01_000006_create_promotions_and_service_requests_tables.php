@@ -8,7 +8,6 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // Admin-configured promotional areas on the supermarket homepage.
         Schema::create('promotions', function (Blueprint $table) {
             $table->id();
             $table->string('title');
@@ -23,7 +22,6 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        // Requests sent from the Lin Care Home landing page (car wash, barber, supermarket).
         Schema::create('service_requests', function (Blueprint $table) {
             $table->id();
             $table->enum('service', ['car_wash', 'barber', 'supermarket', 'general']);

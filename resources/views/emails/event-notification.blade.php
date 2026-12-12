@@ -1,4 +1,3 @@
-{{-- Generic notification-engine email. $m comes from App\Services\Notifications\MessageBuilder. --}}
 @extends('emails.layout', ['title' => $m['title'], 'preheader' => $m['summary']])
 
 @section('content')

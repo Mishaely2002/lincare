@@ -39,11 +39,6 @@ class ProductInquiry extends Model
         return $this->belongsTo(User::class);
     }
 
-    public function scopeByStatus($query, string $status)
-    {
-        return $query->where('status', $status);
-    }
-
     public function scopeRecent($query, int $days = 30)
     {
         return $query->where('created_at', '>=', now()->subDays($days));

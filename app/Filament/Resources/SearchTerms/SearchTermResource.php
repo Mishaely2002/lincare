@@ -19,7 +19,6 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
-/** What customers search for, and which searches find nothing. */
 class SearchTermResource extends Resource
 {
     protected static ?string $model = SearchTerm::class;

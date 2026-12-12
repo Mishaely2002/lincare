@@ -18,28 +18,17 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Request;
 use Throwable;
 
-/**
- * Customer GPS delivery location: sharing a pin, Customer Care verification, customer-controlled
- * live sharing, who may see it, and the access trail. Coordinates are only ever returned to the
- * owning customer, the assigned rider (active delivery) and Customer Care — never put in URLs,
- * emails or notification texts.
- */
 class GpsLocationService
 {
-    /** A pin can be shared / replaced while the order is still on its way. */
     public const SHAREABLE = ['pending_payment', 'awaiting_customer_care_confirmation', 'confirmed', 'processing', 'ready_for_dispatch', 'out_for_delivery'];
 
-    /** Live sharing only for paid orders that are being prepared or delivered. */
     public const LIVE = ['confirmed', 'processing', 'ready_for_dispatch', 'out_for_delivery'];
 
-    /** The rider sees the location only while the delivery is active. */
     public const RIDER_ACTIVE = ['confirmed', 'processing', 'ready_for_dispatch', 'out_for_delivery'];
 
     public const FINAL = ['delivered', 'completed', 'cancelled'];
 
     public function __construct(private NotificationCenter $center) {}
-
-    // ── Who may see / change it ──────────────────────────────────
 
     public function isOwner(User $user, Order $order): bool
     {
@@ -59,17 +48,11 @@ class GpsLocationService
         return $user->is_active && ($user->can('orders.care') || $user->can('orders.manage'));
     }
 
-    /** Staff and the assigned rider (customers see their own pin on their order page only). */
     public function canViewLocation(User $user, Order $order): bool
     {
         return $this->isCareStaff($user) || $this->isAssignedRider($user, $order);
     }
 
-    // ── Sharing a pin ────────────────────────────────────────────
-
-    /**
-     * Save a GPS pin for the order (replaces the previous one). $data: latitude, longitude, accuracy, landmark, directions, captured_at.
-     */
     public function share(Order $order, User $by, array $data, string $source = 'order_page'): DeliveryGpsLocation
     {
         if ($source !== 'care' && ! $this->isOwner($by, $order)) {
@@ -110,8 +93,6 @@ class GpsLocationService
         ]);
         $this->broadcast($order, 'pin', ['pin' => $location->toMapPoint()]);
 
-        // Customer Care (and the rider, if assigned) are told about pins on paid orders. A pin shared
-        // during checkout is shown with the new-order alert instead, so it is not announced separately.
         if ($source === 'order_page' && $order->isPaid()) {
             $this->center->record('location.gps_shared', 'gps:'.$location->id, $order, $by, [
                 'gps_location_id' => $location->id,
@@ -123,14 +104,6 @@ class GpsLocationService
         return $location;
     }
 
-    // ── Customer Care verification ───────────────────────────────
-
-    /**
-     * Approve or reject the current pin. On approval the telephone-based confirmation record can be
-     * completed at the same time (same rules as "Record location confirmation").
-     *
-     * @param  array{notes?:?string, confirmed_address?:?string, delivery_area_id?:?int, landmark?:?string, additional_directions?:?string, confirm_location?:bool}  $data
-     */
     public function verify(DeliveryGpsLocation $location, User $staff, string $decision, array $data = []): DeliveryLocationVerification
     {
         if (! $this->isCareStaff($staff)) {
@@ -196,8 +169,6 @@ class GpsLocationService
         return $verification;
     }
 
-    // ── Live sharing ─────────────────────────────────────────────
-
     public function startLive(Order $order, User $customer): LocationSharingSession
     {
         if (! $this->isOwner($customer, $order)) {
@@ -231,12 +202,6 @@ class GpsLocationService
         return $session;
     }
 
-    /**
-     * Store one live point. Too-frequent or unmoved points are ignored (not an error), so a chatty
-     * browser cannot flood the database or the riders' maps.
-     *
-     * @return array{stored:bool, reason:?string, session:LocationSharingSession}
-     */
     public function pushLive(Order $order, User $customer, array $data): array
     {
         $session = $this->activeSessionFor($order, $customer);
@@ -300,7 +265,6 @@ class GpsLocationService
         }
     }
 
-    /** Delivery finished or cancelled: stop any live sharing immediately. */
     public function endSessionsFor(Order $order, string $reason): int
     {
         $sessions = LocationSharingSession::where('order_id', $order->id)->where('status', 'active')->get();
@@ -312,7 +276,6 @@ class GpsLocationService
         return $sessions->count();
     }
 
-    /** Scheduled: mark sessions past their expiry time as expired. */
     public function expireStale(): int
     {
         $sessions = LocationSharingSession::where('status', 'active')->where('expires_at', '<=', now())->get();
@@ -324,15 +287,11 @@ class GpsLocationService
         return $sessions->count();
     }
 
-    /** Scheduled: delete old live trail points (privacy). */
     public function prune(): int
     {
         return LocationUpdate::where('created_at', '<', now()->subDays(max(1, (int) config('gps.retention_days', 30))))->delete();
     }
 
-    // ── What the rider / Customer Care maps receive ──────────────
-
-    /** JSON for the rider / Customer Care map (polling fallback and first paint). */
     public function feed(Order $order, User $viewer, string $action = 'live_feed'): array
     {
         if (! $this->canViewLocation($viewer, $order)) {
@@ -366,9 +325,6 @@ class GpsLocationService
         ];
     }
 
-    // ── Access trail ─────────────────────────────────────────────
-
-    /** Record a location access. Repeated polling by the same person is logged at most every 10 minutes. */
     public function logAccess(Order $order, ?User $user, string $action, bool $throttle = true): void
     {
         if ($throttle && ! Cache::add('gps-access:'.$order->id.':'.($user?->id ?? 0).':'.$action, 1, 600)) {
@@ -387,9 +343,6 @@ class GpsLocationService
         }
     }
 
-    // ── Helpers ──────────────────────────────────────────────────
-
-    /** @return array{0: float, 1: float, 2: ?float} validated latitude, longitude, accuracy (m) */
     public function point(array $data): array
     {
         $lat = $data['latitude'] ?? null;
@@ -445,7 +398,6 @@ class GpsLocationService
 
     private function broadcast(Order $order, string $kind, array $payload): void
     {
-        // Real-time is a bonus: if the WebSocket server is down, maps still refresh by polling.
         try {
             broadcast(new OrderLocationChanged($order->id, $kind, $payload));
         } catch (Throwable $e) {
@@ -460,7 +412,6 @@ class GpsLocationService
         return $value === '' ? null : mb_substr($value, 0, $max);
     }
 
-    /** Browser fix time (ms since epoch), accepted only if it is recent. */
     private function capturedAt(mixed $ms): Carbon
     {
         if (is_numeric($ms)) {

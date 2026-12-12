@@ -1,4 +1,3 @@
-/* LinCare delivery maps (Leaflet) — brand blue #0B2FC9 / red #E30613 */
 .lc-map { width: 100%; height: 280px; border-radius: 14px; overflow: hidden; border: 1px solid #DDE3F5; background: #EEF3FF; z-index: 0; }
 @media (min-width: 768px) { .lc-map { height: 340px; } }
 .lc-map--tall { height: 360px; }

@@ -7,7 +7,6 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 
-/** Storefront password reset: branded email, queued so the form responds instantly. */
 class CustomerResetPassword extends ResetPassword implements ShouldQueue
 {
     use Queueable;

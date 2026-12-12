@@ -25,7 +25,6 @@ class OrdersStats extends StatsOverviewWidget
         $care = Order::where('status', 'awaiting_customer_care_confirmation')->count();
         $flagged = Order::whereNotNull('flagged_at')->whereNotIn('status', ['completed', 'cancelled'])->count();
         $inProgress = Order::whereIn('status', ['confirmed', 'processing', 'ready_for_dispatch', 'out_for_delivery'])->count();
-        // Only verified payments count as revenue.
         $paidToday = Order::whereIn('payment_status', ['paid'])->whereDate('paid_at', today())->sum('total');
 
         return [

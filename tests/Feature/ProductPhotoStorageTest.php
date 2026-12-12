@@ -13,10 +13,6 @@ use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-/**
- * Individual product photos (Products → Photos), local "public" disk storage,
- * the /storage fallback for hosts without symbolic links, and public display.
- */
 class ProductPhotoStorageTest extends TestCase
 {
     protected function setUp(): void
@@ -81,7 +77,6 @@ class ProductPhotoStorageTest extends TestCase
         Storage::disk('public')->put('products/old.jpg', $this->jpegBytes());
         $product->images()->create(['path' => 'products/old.jpg']);
 
-        // Replace: the old photo is removed from the field and a new one is added.
         Livewire::actingAs($manager)->test(ListProducts::class)
             ->mountAction(TestAction::make('managePhotos')->table($product))
             ->setActionData(['photos' => [$this->photo('new.jpg')]])
@@ -196,7 +191,6 @@ class ProductPhotoStorageTest extends TestCase
         $this->get(route('shop.product', $withPhoto->slug))->assertOk()->assertSee('/storage/products/rice.jpg', false);
         $this->get(route('shop.product', $without->slug))->assertOk()->assertSee('No photo yet')->assertDontSee('<img src=""', false);
 
-        // A photo whose file went missing on the server falls back to the placeholder in the browser.
         $this->assertFileExists(public_path('images/product-placeholder.svg'));
         $this->assertStringContainsString('product-placeholder.svg', file_get_contents(public_path('js/app.js')));
     }

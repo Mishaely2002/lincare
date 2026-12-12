@@ -10,7 +10,6 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 
-/** Admin "Send test email" — proves the queue worker and SMTP settings work. No secrets in the body. */
 class NotificationTestMail extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels, TracksEmailLog;

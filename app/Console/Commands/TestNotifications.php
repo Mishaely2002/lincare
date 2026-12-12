@@ -26,19 +26,6 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Throwable;
 
-/**
- * "Mr Test" — LOCAL DEVELOPMENT ONLY.
- *
- * Runs one demo order through the real workflow so every notification email
- * fires exactly as it would in production. ClickPesa's API answers are faked
- * INSIDE THIS COMMAND ONLY (Http::fake), and the payment still goes through
- * PaymentService::verify() — the same code path as a real payment. The web
- * shop is unaffected: nothing can mark an order paid from the browser.
- *
- * All emails are redirected to the address you give (Mail::alwaysTo), so no
- * real customer, staff member or rider is contacted. Demo data is labelled
- * "[DEMO]" and removed with --cleanup.
- */
 class TestNotifications extends Command
 {
     protected $signature = 'lincare:test-notifications
@@ -62,7 +49,6 @@ class TestNotifications extends Command
             return self::FAILURE;
         }
 
-        // Demo product is a draft; keep it out of Meilisearch entirely.
         Product::disableSearchSyncing();
 
         if ($this->option('cleanup')) {
@@ -78,7 +64,6 @@ class TestNotifications extends Command
         }
         $inbox = $email ?: 'mr.test'.self::DOMAIN;
 
-        // Send in this process (no worker needed) and redirect every recipient to the tester.
         config(['queue.default' => 'sync']);
         if ($this->option('log')) {
             config(['mail.default' => 'log']);
@@ -95,11 +80,9 @@ class TestNotifications extends Command
         try {
             [$product, $care, $riderA, $riderB] = $this->demoData();
 
-            // 1. Order placed (same steps as checkout).
             $order = $this->placeOrder($product, $inbox, $workflow, $notifier);
             $this->step("1. Order #{$order->order_number} placed by Mr Test (TSh 70,000, free delivery) → customer email");
 
-            // 2. A failed ClickPesa attempt, then a successful one — via the real verification code.
             $this->fakeClickPesa();
             $failed = $order->payments()->create(['reference' => Payment::newReference($order), 'amount' => $order->total, 'currency' => 'TZS', 'status' => 'pending']);
             app(PaymentService::class)->verify($failed);
@@ -109,7 +92,6 @@ class TestNotifications extends Command
             app(PaymentService::class)->verify($paid);
             $this->step('3. ClickPesa confirms payment → "New Payment Received" to Customer Care + "Payment Verified" to customer');
 
-            // 3. Customer Care and fulfilment.
             $workflow->transition($order->refresh(), 'confirmed', $care, 'Confirmed by demo Customer Care');
             $workflow->transition($order->refresh(), 'processing', $care);
             $this->step('4. Customer Care confirms, order prepared → customer updates');
@@ -126,7 +108,6 @@ class TestNotifications extends Command
             $workflow->transition($order->refresh(), 'delivered', $riderB->user, 'Delivered (demo)');
             $this->step('8. Delivered → "Your Order Has Been Delivered" to customer');
 
-            // 4. Management report for today (forced, only to the tester).
             app(DailyReportSender::class)->send(DailyBusinessReport::today(), force: true, to: [$inbox]);
             $this->step('9. Daily business report generated and sent');
         } catch (Throwable $e) {
@@ -135,7 +116,7 @@ class TestNotifications extends Command
 
             return self::FAILURE;
         } finally {
-            Http::fake();                                     // keep fakes contained (no-op after the command)
+            Http::fake();
         }
 
         $this->newLine();
@@ -162,13 +143,11 @@ class TestNotifications extends Command
         $this->line('  <fg=green>✓</> '.$text);
     }
 
-    /** Assignment timestamps must differ so the reassignment counts as a new event. */
     private function travel(): void
     {
         sleep(1);
     }
 
-    /** Fake ClickPesa: first verification FAILED, every later one SUCCESS with the exact amount. */
     private function fakeClickPesa(): void
     {
         if (! config('services.clickpesa.client_id') || ! config('services.clickpesa.api_key')) {
@@ -193,18 +172,17 @@ class TestNotifications extends Command
                     'collectedCurrency' => 'TZS',
                 ]]);
             },
-            '*' => Http::response(['message' => 'Blocked by demo simulator'], 500),   // never reach a real API
+            '*' => Http::response(['message' => 'Blocked by demo simulator'], 500),
         ]);
     }
 
-    /** @return array{0: Product, 1: User, 2: Rider, 3: Rider} */
     private function demoData(): array
     {
         $category = Category::query()->orderBy('id')->firstOrFail();
         $product = Product::withTrashed()->firstOrCreate(['sku' => self::SKU], [
             'name' => 'Mr Test Demo Basket', 'slug' => 'mr-test-demo-basket', 'category_id' => $category->id,
             'unit_id' => \App\Models\Unit::query()->orderBy('id')->value('id'),
-            'price' => 35000, 'status' => 'draft',                // never shown in the shop
+            'price' => 35000, 'status' => 'draft',
         ]);
         if ($product->trashed()) {
             $product->restore();
@@ -260,11 +238,11 @@ class TestNotifications extends Command
         $users = User::where('email', 'like', '%'.self::DOMAIN)->get();
 
         DB::transaction(function () use ($orders, $users) {
-            Order::whereIn('id', $orders)->delete();               // cascades items, payments, history, refunds
-            Product::withTrashed()->where('sku', self::SKU)->get()->each->forceDelete(); // cascades inventory + movements
+            Order::whereIn('id', $orders)->delete();
+            Product::withTrashed()->where('sku', self::SKU)->get()->each->forceDelete();
             foreach ($users as $user) {
                 $user->syncRoles([]);
-                $user->delete();                                   // cascades the rider profiles
+                $user->delete();
             }
         });
 

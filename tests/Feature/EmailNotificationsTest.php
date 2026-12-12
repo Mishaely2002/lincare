@@ -18,7 +18,6 @@ use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Rider;
 use App\Models\Setting;
-use App\Models\User;
 use App\Services\EmailDispatcher;
 use App\Services\OrderNotifier;
 use App\Services\OrderWorkflow;
@@ -60,7 +59,6 @@ class EmailNotificationsTest extends TestCase
         ]);
     }
 
-    /** A verified ClickPesa payment moving the order to Customer Care (the real trigger path). */
     private function verifiedPayment(?Order $order = null): Order
     {
         $order ??= $this->order();
@@ -96,8 +94,6 @@ class EmailNotificationsTest extends TestCase
         Mail::purge('failing');
     }
 
-    // ── Customer Care ──────────────────────────────────────────────
-
     public function test_verified_payment_notifies_every_active_customer_care_account_once(): void
     {
         Mail::fake();
@@ -113,14 +109,13 @@ class EmailNotificationsTest extends TestCase
         }
         Mail::assertNotQueued(StaffOrderAlertMail::class, fn ($m) => $m->hasTo('off@example.test') || $m->hasTo('pm@example.test'));
 
-        // Duplicate trigger → still one email per person.
         app(OrderNotifier::class)->staff($order, 'paid_order_needs_confirmation');
         Mail::assertQueued(StaffOrderAlertMail::class, 2);
 
         $log = EmailLog::where('notification_type', 'care_payment')->where('recipient_email', 'care1@example.test')->firstOrFail();
         $this->assertSame($order->id, $log->order_id);
         $this->assertNotNull($log->payment_id);
-        $this->assertSame('awaiting_customer_care_confirmation', $order->status);   // emails never change status
+        $this->assertSame('awaiting_customer_care_confirmation', $order->status);
         $this->assertSame('paid', $order->payment_status);
 
         $subject = (new StaffOrderAlertMail($order, 'paid_order_needs_confirmation'))->envelope()->subject;
@@ -158,10 +153,8 @@ class EmailNotificationsTest extends TestCase
         $this->verifiedPayment();
 
         Mail::assertNotQueued(StaffOrderAlertMail::class);
-        Mail::assertQueued(OrderStatusMail::class, fn ($m) => $m->event === 'payment_verified');   // customer still told
+        Mail::assertQueued(OrderStatusMail::class, fn ($m) => $m->event === 'payment_verified');
     }
-
-    // ── Daily report ───────────────────────────────────────────────
 
     public function test_daily_report_counts_only_verified_payments_and_is_accurate(): void
     {
@@ -178,23 +171,23 @@ class EmailNotificationsTest extends TestCase
         $paid2->forceFill(['payment_status' => 'paid', 'paid_at' => now(), 'status' => 'awaiting_customer_care_confirmation'])->save();
 
         $pending = $this->order([], 1, 50000);
-        $this->payment($pending, 'pending');                                    // still at ClickPesa
+        $this->payment($pending, 'pending');
 
         $failed = $this->order([], 1, 40000);
-        $this->payment($failed, 'failed');                                      // rejected
+        $this->payment($failed, 'failed');
 
         $r = app(DailyBusinessReport::class)->build(DailyBusinessReport::today());
 
         $this->assertSame(4, $r['summary']['orders_received']);
         $this->assertSame(63000 + 15000 + 50000 + 40000, $r['summary']['orders_value']);
-        $this->assertSame(78000, $r['summary']['verified_revenue']);            // pending & failed excluded
+        $this->assertSame(78000, $r['summary']['verified_revenue']);
         $this->assertSame(2, $r['summary']['payments_verified']);
         $this->assertSame(1, $r['summary']['payments_failed']);
         $this->assertSame(1, $r['summary']['payments_pending']);
         $this->assertSame(50000, $r['summary']['payments_pending_amount']);
-        $this->assertSame(2, $r['summary']['outstanding_orders']);              // pending + failed orders still unpaid
+        $this->assertSame(2, $r['summary']['outstanding_orders']);
         $this->assertSame(3000, $r['sales']['delivery_fees']);
-        $this->assertNull($r['sales']['discounts']);                            // not tracked → not invented
+        $this->assertNull($r['sales']['discounts']);
         $this->assertSame(78000, $r['sales']['net_revenue']);
 
         $methods = collect($r['payment_methods'])->keyBy('method');
@@ -225,9 +218,8 @@ class EmailNotificationsTest extends TestCase
 
     public function test_report_uses_tanzania_business_day_boundaries(): void
     {
-        config(['app.timezone' => 'UTC']);                                     // server stores UTC
+        config(['app.timezone' => 'UTC']);
         $order = $this->order();
-        // 22:30 UTC on 3 Dec = 01:30 EAT on 4 Dec.
         $this->payment($order, 'paid', ['verified_at' => CarbonImmutable::parse('2026-12-03 22:30:00', 'UTC')]);
 
         $report = app(DailyBusinessReport::class);
@@ -243,12 +235,12 @@ class EmailNotificationsTest extends TestCase
         $today = DailyBusinessReport::today();
 
         $this->artisan('reports:daily')->assertSuccessful();
-        $this->artisan('reports:daily')->assertSuccessful();                    // duplicate run
+        $this->artisan('reports:daily')->assertSuccessful();
         Mail::assertQueued(DailyBusinessReportMail::class, 2);
         Mail::assertQueued(DailyBusinessReportMail::class, fn ($m) => $m->hasTo('owner@example.test') && $m->reportDate === $today);
         $this->assertSame(1, DailyReport::count());
 
-        $this->artisan('reports:daily', ['--force' => true])->assertSuccessful(); // manual resend
+        $this->artisan('reports:daily', ['--force' => true])->assertSuccessful();
         Mail::assertQueued(DailyBusinessReportMail::class, 4);
 
         $mail = new DailyBusinessReportMail($today);
@@ -262,15 +254,13 @@ class EmailNotificationsTest extends TestCase
         Mail::fake();
         config(['notifications.management_emails' => null]);
 
-        $this->artisan('reports:daily')->assertFailed();                        // nobody configured → visible failure
-        $this->assertSame(1, DailyReport::count());                             // but the report is still saved
+        $this->artisan('reports:daily')->assertFailed();
+        $this->assertSame(1, DailyReport::count());
 
         $this->artisan('reports:daily', ['date' => '2026-12-01', '--to' => ['qa@example.test']])->assertSuccessful();
         Mail::assertQueued(DailyBusinessReportMail::class, fn ($m) => $m->hasTo('qa@example.test') && $m->reportDate === '2026-12-01');
         $this->artisan('reports:daily', ['date' => '2026-13-45'])->assertFailed();
     }
-
-    // ── Delivery ───────────────────────────────────────────────────
 
     public function test_rider_assignment_reassignment_and_completion_emails(): void
     {
@@ -287,7 +277,6 @@ class EmailNotificationsTest extends TestCase
         Mail::assertQueued(DeliveryAssignmentMail::class, fn ($m) => $m->hasTo('rider1@example.test') && $m->kind === 'assigned');
         Mail::assertNotQueued(DeliveryAssignmentMail::class, fn ($m) => $m->hasTo('rider3@example.test') || $m->hasTo('rider2@example.test'));
 
-        // Same rider again → no duplicate.
         $workflow->assignRider($order->refresh(), $first);
         Mail::assertQueued(DeliveryAssignmentMail::class, 1);
 
@@ -304,10 +293,8 @@ class EmailNotificationsTest extends TestCase
         $this->assertSame('Delivery Assignment Updated – '.$order->order_number, $removed->envelope()->subject);
         $removed->assertDontSeeInHtml('0712345678')->assertDontSeeInHtml('Asha Juma')->assertDontSeeInHtml('Kinondoni');
 
-        // Previous rider can no longer open the order.
         $this->actingAs($first->user)->get(route('rider.show', $order))->assertNotFound();
 
-        // Completion → customer delivery email, once.
         $workflow->transition($order->refresh(), 'processing');
         $workflow->transition($order->refresh(), 'ready_for_dispatch');
         $workflow->transition($order->refresh(), 'out_for_delivery');
@@ -317,8 +304,6 @@ class EmailNotificationsTest extends TestCase
         $this->assertSame('Your Order Has Been Delivered – '.$order->order_number, (new OrderStatusMail($order, 'delivered'))->envelope()->subject);
         $this->assertSame('Your Order Is On Its Way – '.$order->order_number, (new OrderStatusMail($order, 'out_for_delivery'))->envelope()->subject);
     }
-
-    // ── Customers ──────────────────────────────────────────────────
 
     public function test_customer_subjects_and_payment_verified_email(): void
     {
@@ -331,12 +316,10 @@ class EmailNotificationsTest extends TestCase
         $this->assertSame(1, EmailLog::where('notification_type', 'customer_payment')->count());
     }
 
-    // ── Reliability & security ─────────────────────────────────────
-
     public function test_failed_email_is_logged_without_secrets_and_does_not_roll_back_the_order(): void
     {
         $this->useFailingMailer();
-        $order = $this->verifiedPayment();                                      // sync queue → send fails
+        $order = $this->verifiedPayment();
 
         $this->assertSame('awaiting_customer_care_confirmation', $order->status);
         $this->assertSame('paid', $order->payment_status);
@@ -347,7 +330,6 @@ class EmailNotificationsTest extends TestCase
         $this->assertStringContainsString('refused', $log->error_message);
         $this->assertStringNotContainsString('S3cretSmtp', $log->error_message);
 
-        // Retry once the mail server works again → new log row, sent.
         config(['mail.default' => 'array']);
         $retry = app(EmailDispatcher::class)->retry($log);
         $this->assertNotNull($retry);
@@ -355,7 +337,7 @@ class EmailNotificationsTest extends TestCase
         $this->assertSame('sent', $retry->status);
         $this->assertNotNull($retry->sent_at);
         $this->assertStringStartsWith('Payment Verified – ', $retry->subject);
-        $this->assertFalse($log->refresh()->canRetry());                        // no double retry
+        $this->assertFalse($log->refresh()->canRetry());
     }
 
     public function test_invalid_or_injected_recipients_are_rejected(): void
@@ -411,7 +393,7 @@ class EmailNotificationsTest extends TestCase
 
     public function test_mr_test_simulator_refuses_outside_local_development(): void
     {
-        $this->assertFalse(app()->environment('local'));                       // tests run as "testing"
+        $this->assertFalse(app()->environment('local'));
         $this->artisan('lincare:test-notifications', ['email' => 'qa@example.test'])->assertFailed();
         $this->assertSame(0, Order::count());
         $this->assertSame(0, EmailLog::count());
@@ -434,7 +416,7 @@ class EmailNotificationsTest extends TestCase
         $this->get(route('emails.preview', $customer))->assertOk()->assertSee('Payment received — thank you!');
         Mail::assertNothingSent();
 
-        $order->delete();                                                        // e.g. demo data cleaned up
+        $order->delete();
         $this->get(route('emails.preview', $customer))->assertNotFound()->assertSee("can't be previewed", false);
     }
 }

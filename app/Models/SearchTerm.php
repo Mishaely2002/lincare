@@ -14,13 +14,11 @@ class SearchTerm extends Model
         return ['last_searched_at' => 'datetime'];
     }
 
-    /** Record one customer search (atomic upsert; safe under concurrent requests). */
     public static function record(string $query, int $results): void
     {
         SearchAnalytics::recordSearch($query, $results);
     }
 
-    /** Share of searches that led to a product being opened, in %. */
     public function getClickRateAttribute(): float
     {
         return $this->searches ? round($this->clicks / $this->searches * 100, 1) : 0.0;

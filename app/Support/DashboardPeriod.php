@@ -4,7 +4,6 @@ namespace App\Support;
 
 use Carbon\CarbonImmutable;
 
-/** Date ranges for the admin dashboard period selector. */
 final class DashboardPeriod
 {
     public const OPTIONS = [
@@ -14,7 +13,6 @@ final class DashboardPeriod
         'this_year' => 'This year',
     ];
 
-    /** @return array{key:string, label:string, start:CarbonImmutable, end:CarbonImmutable, prevStart:CarbonImmutable, prevEnd:CarbonImmutable, range:string} */
     public static function resolve(?array $filters): array
     {
         $key = $filters['period'] ?? 'this_month';
@@ -28,7 +26,6 @@ final class DashboardPeriod
             default => [$now->startOfMonth(), $now->endOfMonth()],
         };
 
-        // Previous period of the same length, for the "+12.5%" comparisons.
         [$prevStart, $prevEnd] = match ($key) {
             'this_month', 'last_month' => [$start->subMonthNoOverflow()->startOfMonth(), $start->subMonthNoOverflow()->endOfMonth()],
             'this_year' => [$start->subYear()->startOfYear(), $start->subYear()->endOfYear()],
@@ -43,7 +40,6 @@ final class DashboardPeriod
         ];
     }
 
-    /** "+12.5%" style change; null when there is nothing to compare with. */
     public static function change(float $current, float $previous): ?float
     {
         if ($previous <= 0) {

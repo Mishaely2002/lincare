@@ -15,7 +15,6 @@ class ShopController extends Controller
         $with = ['images', 'unit', 'inventory', 'category'];
         $onOffer = fn () => Product::visible()->whereNotNull('compare_at_price')->whereColumn('compare_at_price', '>', 'price');
 
-        // Cart summary (read-only: prices are re-checked at checkout, never here).
         $cart = app(\App\Services\CartService::class)->current(create: false);
         $cartItems = $cart ? $cart->items()->with(['product.images'])->latest('id')->get()->filter(fn ($i) => $i->product) : collect();
         $cartSubtotal = (int) $cartItems->sum(fn ($i) => $i->unit_price * $i->quantity);
@@ -24,7 +23,6 @@ class ShopController extends Controller
             'promotions' => Promotion::current()->limit(3)->get(),
             'categories' => Category::active()->roots()->orderBy('sort_order')->orderBy('name')->get(),
             'offers' => $onOffer()->with($with)->orderByRaw('(compare_at_price - price) / compare_at_price DESC')->limit(4)->get(),
-            // Only advertise a discount that really exists in the catalogue.
             'maxDiscount' => (int) floor((float) $onOffer()->selectRaw('MAX((compare_at_price - price) / compare_at_price) AS d')->value('d') * 100),
             'featured' => Product::visible()->where('is_featured', true)->with($with)->latest('published_at')->limit(8)->get(),
             'newest' => Product::visible()->with($with)->latest('published_at')->limit(8)->get(),
@@ -54,7 +52,6 @@ class ShopController extends Controller
             'on_sale' => ['nullable', 'boolean'],
         ]);
 
-        // A ?category= filter on the general catalogue page.
         if (! $category && filled($filters['category'] ?? null)) {
             $category = Category::where('slug', $filters['category'])->first();
             if ($category && ! $category->isVisible()) {
@@ -72,7 +69,6 @@ class ShopController extends Controller
             'unit' => $filters['unit'] ?? null,
         ], $filters['sort'] ?? 'relevance');
 
-        // Search insights: count real searches (first page only, not filter/paging clicks).
         if (filled($filters['q'] ?? null) && $products->currentPage() === 1) {
             rescue(fn () => \App\Models\SearchTerm::record($filters['q'], $products->total()), report: false);
         }
@@ -86,7 +82,6 @@ class ShopController extends Controller
                 ->sortByDesc('count')->take(8)->values();
         }
 
-        // Nothing found: AI "closest matches" (when semantic search is on), else featured products.
         $suggestions = collect();
         $aiSuggestions = false;
         if ($products->isEmpty() && filled($filters['q'] ?? null)) {
@@ -114,7 +109,6 @@ class ShopController extends Controller
         ]);
     }
 
-    /** Products currently on offer (a previous price above the current price). */
     public function offers()
     {
         return view('shop.offers', [
@@ -124,7 +118,6 @@ class ShopController extends Controller
         ]);
     }
 
-    /** Brands that have customer-visible products. */
     public function brands()
     {
         return view('shop.brands', [
@@ -143,13 +136,11 @@ class ShopController extends Controller
         $product = Product::visible()->where('slug', $slug)
             ->with(['images', 'unit', 'inventory', 'category.parent'])->firstOrFail();
 
-        // Opened from search results: count the click (search-to-product conversion).
         $searchTerm = \App\Services\SearchAnalytics::normalize($request->query('sq'));
         if ($searchTerm) {
             rescue(fn () => \App\Services\SearchAnalytics::recordClick($searchTerm, $product->id), report: false);
         }
 
-        // Sold out: offer in-stock alternatives first; otherwise similar products.
         $alternatives = $product->inStock() ? collect() : $search->alternatives($product, 4);
         $related = $search->similar($product, 4)->whereNotIn('id', $alternatives->pluck('id'))->values();
 

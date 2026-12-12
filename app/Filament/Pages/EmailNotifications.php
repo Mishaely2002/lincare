@@ -31,10 +31,6 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\DB;
 use UnitEnum;
 
-/**
- * Email notification settings + monitoring (administrators with settings.manage).
- * SMTP credentials stay in .env and are never shown here.
- */
 class EmailNotifications extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBellAlert;

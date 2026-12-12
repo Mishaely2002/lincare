@@ -11,27 +11,20 @@ use App\Models\User;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 
-/**
- * The only place an order changes status. Enforces the allowed transitions,
- * the "paid before anything happens" rule, stock (reserve → deduct | release,
- * each exactly once), status history, audit log and email notifications.
- */
 class OrderWorkflow
 {
-    /** from => allowed targets */
     public const TRANSITIONS = [
         'pending_payment' => ['awaiting_customer_care_confirmation', 'cancelled'],
         'awaiting_customer_care_confirmation' => ['confirmed', 'cancelled'],
         'confirmed' => ['processing', 'cancelled'],
         'processing' => ['ready_for_dispatch', 'cancelled'],
         'ready_for_dispatch' => ['out_for_delivery', 'processing', 'cancelled'],
-        'out_for_delivery' => ['delivered', 'ready_for_dispatch'],   // back = delivery attempt failed
+        'out_for_delivery' => ['delivered', 'ready_for_dispatch'],
         'delivered' => ['completed'],
         'completed' => [],
         'cancelled' => [],
     ];
 
-    /** Customer emails per new status. */
     private const CUSTOMER_EVENTS = [
         'awaiting_customer_care_confirmation' => 'payment_verified',
         'confirmed' => 'confirmed',
@@ -42,7 +35,6 @@ class OrderWorkflow
         'cancelled' => 'cancelled',
     ];
 
-    /** Internal (staff) emails per new status. */
     private const STAFF_EVENTS = [
         'awaiting_customer_care_confirmation' => 'paid_order_needs_confirmation',
         'ready_for_dispatch' => 'ready_for_dispatch',
@@ -56,22 +48,17 @@ class OrderWorkflow
         return in_array($to, self::TRANSITIONS[$order->status] ?? [], true);
     }
 
-    /**
-     * @param  array{reason?:string, note?:string, otp?:string, system?:bool}  $context
-     */
     public function transition(Order $order, string $to, ?User $by = null, ?string $note = null, array $context = []): Order
     {
         $from = null;
 
         $order = DB::transaction(function () use ($order, $to, $by, $note, $context, &$from) {
-            /** @var Order $locked */
             $locked = Order::whereKey($order->getKey())->lockForUpdate()->firstOrFail();
             $from = $locked->status;
 
             if (! $this->canTransition($locked, $to)) {
                 throw new DomainException('This order cannot move from "'.$locked->statusLabel().'" to "'.(Order::STATUSES[$to] ?? $to).'".');
             }
-            // Nothing is confirmed, prepared or delivered before payment is verified.
             if ($to !== 'cancelled' && $from !== 'pending_payment' && ! $locked->isPaid()) {
                 throw new DomainException('This order has no verified payment.');
             }
@@ -81,7 +68,6 @@ class OrderWorkflow
             if ($to === 'out_for_delivery' && ! $locked->rider_id) {
                 throw new DomainException('Assign a rider before dispatching the order.');
             }
-            // Business rule: no dispatch until Customer Care has confirmed the delivery location.
             if ($to === 'ready_for_dispatch' && $from === 'processing') {
                 $this->ensureLocationConfirmed($locked, 'mark it ready for dispatch');
             }
@@ -138,9 +124,8 @@ class OrderWorkflow
             $this->notifier->staff($order, $event);
         }
         if (in_array($to, ['delivered', 'completed'], true)) {
-            $this->notifier->business($order, 'order.'.$to);       // Market Boss: delivery report / completed sale
+            $this->notifier->business($order, 'order.'.$to);
         }
-        // Customer live location sharing always stops when the delivery is finished or cancelled.
         if (in_array($to, GpsLocationService::FINAL, true)) {
             app(GpsLocationService::class)->endSessionsFor($order, 'order '.$to);
         }
@@ -148,7 +133,6 @@ class OrderWorkflow
         return $order;
     }
 
-    /** Called at checkout, inside the order transaction. */
     public function reserveStock(Order $order): void
     {
         foreach ($order->items()->with('product')->get() as $item) {
@@ -159,7 +143,6 @@ class OrderWorkflow
         $order->forceFill(['stock_state' => 'reserved'])->save();
     }
 
-    /** Try to re-reserve stock for a cancelled order whose payment arrived late. */
     public function reinstateAfterLatePayment(Order $order): bool
     {
         try {
@@ -220,7 +203,6 @@ class OrderWorkflow
         return $order->careNotes()->create(['user_id' => $by?->id, 'type' => $type, 'note' => $note]);
     }
 
-    /** Customer asks to cancel. Unpaid: cancelled immediately. Paid: Customer Care decides (refund). */
     public function customerCancel(Order $order, string $reason): string
     {
         if (! $order->canBeCancelledByCustomer()) {
@@ -291,7 +273,7 @@ class OrderWorkflow
     private function deductStock(Order $order): void
     {
         if ($order->stock_state !== 'reserved') {
-            return;                     // already deducted (re-dispatch after a failed attempt)
+            return;
         }
         foreach ($order->items()->with('product')->get() as $item) {
             if ($item->product) {
@@ -313,7 +295,6 @@ class OrderWorkflow
             }
             $order->stock_state = 'released';
         } elseif ($order->stock_state === 'deducted') {
-            // Goods came back after a failed delivery.
             foreach ($items as $item) {
                 if ($item->product) {
                     $this->inventory->record($item->product, 'returned', $item->quantity, 'Order cancelled after dispatch', null, $order->order_number);

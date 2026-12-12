@@ -4,30 +4,23 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-/**
- * Complete checkout → ClickPesa payment → Customer Care → preparation →
- * rider delivery workflow. Extends the existing orders / order_items tables.
- * Money = whole TZS integers.
- */
 return new class extends Migration
 {
     public function up(): void
     {
-        // Admin-editable business settings (fees, threshold, support contacts …).
         Schema::create('settings', function (Blueprint $table) {
             $table->string('key', 100)->primary();
             $table->json('value')->nullable();
             $table->timestamps();
         });
 
-        // Configured delivery coverage: region → district → ward / service area.
         Schema::create('delivery_areas', function (Blueprint $table) {
             $table->id();
             $table->string('region', 100)->default('Dar es Salaam');
             $table->string('district', 100);
             $table->string('ward', 100);
-            $table->unsignedInteger('delivery_fee')->nullable();      // null = default fee
-            $table->boolean('free_delivery_eligible')->default(true);  // free above the threshold
+            $table->unsignedInteger('delivery_fee')->nullable();
+            $table->boolean('free_delivery_eligible')->default(true);
             $table->boolean('is_active')->default(true);
             $table->unsignedInteger('sort_order')->default(0);
             $table->timestamps();
@@ -46,7 +39,6 @@ return new class extends Migration
         });
 
         Schema::table('orders', function (Blueprint $table) {
-            // Delivery address snapshot (later profile edits never change past orders).
             $table->foreignId('delivery_area_id')->nullable()->after('customer_email')->constrained()->nullOnDelete();
             $table->string('region', 100)->nullable()->after('delivery_area_id');
             $table->string('district', 100)->nullable()->after('region');
@@ -70,7 +62,7 @@ return new class extends Migration
             $table->timestamp('assigned_at')->nullable()->after('rider_id');
             $table->timestamp('dispatched_at')->nullable()->after('assigned_at');
             $table->timestamp('delivered_at')->nullable()->after('dispatched_at');
-            $table->text('delivery_otp')->nullable()->after('delivered_at');          // encrypted
+            $table->text('delivery_otp')->nullable()->after('delivered_at');
             $table->string('delivery_note')->nullable()->after('delivery_otp');
             $table->timestamp('completed_at')->nullable()->after('delivery_note');
             $table->timestamp('cancelled_at')->nullable()->after('completed_at');
@@ -81,7 +73,6 @@ return new class extends Migration
             $table->index('rider_id');
         });
 
-        // Price/name snapshot so history survives product edits.
         Schema::table('order_items', function (Blueprint $table) {
             $table->string('product_name')->nullable()->after('product_id');
             $table->string('sku', 64)->nullable()->after('product_name');
@@ -103,8 +94,8 @@ return new class extends Migration
             $table->id();
             $table->foreignId('order_id')->constrained()->cascadeOnDelete();
             $table->string('provider', 30)->default('clickpesa');
-            $table->string('reference', 40)->unique();                // our alphanumeric ClickPesa orderReference
-            $table->string('status', 20)->default('pending');         // pending|processing|paid|failed|cancelled|refunded
+            $table->string('reference', 40)->unique();
+            $table->string('status', 20)->default('pending');
             $table->unsignedBigInteger('amount');
             $table->string('currency', 3)->default('TZS');
             $table->string('provider_payment_id')->nullable()->unique();
@@ -134,7 +125,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('order_id')->constrained()->cascadeOnDelete();
             $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
-            $table->string('type', 20)->default('note'); // note|call|flag|escalation|resolved
+            $table->string('type', 20)->default('note');
             $table->text('note');
             $table->timestamp('created_at')->useCurrent();
             $table->index(['order_id', 'id']);
@@ -146,8 +137,8 @@ return new class extends Migration
             $table->foreignId('payment_id')->nullable()->constrained()->nullOnDelete();
             $table->unsignedBigInteger('amount');
             $table->string('reason');
-            $table->string('status', 20)->default('pending');   // pending|completed|rejected
-            $table->string('provider_reference')->nullable();    // proof recorded by staff
+            $table->string('status', 20)->default('pending');
+            $table->string('provider_reference')->nullable();
             $table->foreignId('requested_by')->nullable()->constrained('users')->nullOnDelete();
             $table->foreignId('processed_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('completed_at')->nullable();

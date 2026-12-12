@@ -8,10 +8,8 @@ use Illuminate\Support\Facades\Cache;
 use Laravel\Scout\EngineManager;
 use Throwable;
 
-/** Is Meilisearch up, and is its index in step with MySQL? Cached briefly. */
 class SearchHealth
 {
-    /** @return array{online: bool, indexed: ?int, expected: int, message: string} */
     public static function status(): array
     {
         return Cache::remember('search-health', 30, function () {
@@ -40,11 +38,6 @@ class SearchHealth
         });
     }
 
-    /**
-     * Everything the admin Search engine page shows (not cached).
-     *
-     * @return array<string, mixed>
-     */
     public static function details(): array
     {
         $out = [
@@ -86,7 +79,7 @@ class SearchHealth
                 $embedders = (array) $index->getEmbedders();
                 $out['embedder'] = $embedders[SearchSettings::EMBEDDER] ?? null;
             } catch (Throwable) {
-                $out['indexed'] = 0;   // index not created yet
+                $out['indexed'] = 0;
             }
 
             $tasks = $client->getTasks((new \Meilisearch\Contracts\TasksQuery)->setIndexUids([$out['index'], $out['index'].'_rebuild'])->setLimit(15));

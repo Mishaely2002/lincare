@@ -26,10 +26,6 @@ use Illuminate\Support\Facades\Route;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-/**
- * Customer GPS delivery location: sharing, Customer Care verification, assigned-rider access,
- * optional live sharing, privacy and audit.
- */
 class GpsDeliveryLocationTest extends TestCase
 {
     private const DAR = ['latitude' => -6.7924, 'longitude' => 39.2083, 'accuracy' => 12];
@@ -90,8 +86,6 @@ class GpsDeliveryLocationTest extends TestCase
         return $order->refresh();
     }
 
-    // 1. Customer shares GPS (with permission: only on explicit POST from their own order page)
-
     public function test_customer_shares_gps_for_own_order_and_customer_care_is_notified(): void
     {
         $order = $this->paidOrder();
@@ -106,7 +100,6 @@ class GpsDeliveryLocationTest extends TestCase
         $this->assertSame('Opposite the mosque', $pin->landmark);
         $this->assertSame('order_page', $pin->source);
 
-        // Customer Care: dashboard + email, with the clickable phone but WITHOUT coordinates.
         $n = $this->care->notifications()->where('type', 'lincare.location.gps_shared')->first();
         $this->assertNotNull($n);
         $this->assertSame('tel:+255712345678', $n->data['lc']['phone_tel']);
@@ -159,7 +152,7 @@ class GpsDeliveryLocationTest extends TestCase
 
         $this->actingAs($other)->postJson(route('account.orders.location.share', $order), self::DAR)->assertNotFound();
         $this->actingAs($this->customer)->postJson(route('account.orders.location.share', $order), ['latitude' => 51.5, 'longitude' => -0.12])
-            ->assertStatus(422)->assertJsonPath('ok', false);                                          // outside Tanzania
+            ->assertStatus(422)->assertJsonPath('ok', false);
         $this->actingAs($this->customer)->postJson(route('account.orders.location.share', $order), ['latitude' => 'abc', 'longitude' => 39.2])->assertStatus(422);
         $this->actingAs($this->customer)->postJson(route('account.orders.location.share', $order), ['accuracy' => 9000] + self::DAR)->assertStatus(422);
         $this->assertSame(0, DeliveryGpsLocation::count());
@@ -185,7 +178,6 @@ class GpsDeliveryLocationTest extends TestCase
             ->assertRedirect(route('checkout.review'));
         $this->assertSame('-6.7924', (string) session('checkout.draft.gps_latitude'));
 
-        // The order is created by place(); the pin is then saved with source "checkout" and no separate alert.
         $order = $this->paidOrder();
         app(GpsLocationService::class)->share($order, $this->customer, self::DAR, 'checkout');
         $this->assertSame('checkout', $order->currentGpsLocation()->first()->source);
@@ -194,13 +186,11 @@ class GpsDeliveryLocationTest extends TestCase
         $this->actingAs($this->customer)->get(route('checkout'))->assertOk()->assertSee('Your location')->assertSee('Update my location')->assertSee('data-gps-share', false);
     }
 
-    // 2. Customer Care verification
-
     public function test_customer_care_approves_location_and_completes_the_confirmation(): void
     {
         $rider = $this->rider();
         $order = $this->paidOrder();
-        $this->confirmLocation($order);                 // phone confirmation first (assignment rule), GPS added afterwards
+        $this->confirmLocation($order);
         $this->workflow->assignRider($order->refresh(), $rider);
         $pin = app(GpsLocationService::class)->share($order->refresh(), $this->customer, self::DAR + ['landmark' => 'Mosque'], 'order_page');
 
@@ -237,7 +227,6 @@ class GpsDeliveryLocationTest extends TestCase
         $this->actingAs($this->customer)->get(route('account.orders.show', $order))->assertOk()
             ->assertSee('Customer Care needs a new location')->assertSee('The pin is in the sea');
 
-        // Riders and customers cannot verify.
         $this->expectException(\DomainException::class);
         app(GpsLocationService::class)->verify($pin->fresh(), $this->customer, 'approved');
     }
@@ -262,8 +251,6 @@ class GpsDeliveryLocationTest extends TestCase
         $this->assertSame('approved', $order->currentGpsLocation()->first()->verification_status);
     }
 
-    // 3. Rider access: assigned rider only, active delivery only
-
     public function test_only_the_assigned_rider_sees_the_customer_location(): void
     {
         $rider = $this->rider();
@@ -279,12 +266,10 @@ class GpsDeliveryLocationTest extends TestCase
         $this->actingAs($rider->user)->getJson(route('staff.orders.location', $order))->assertForbidden();
         $this->actingAs($this->care)->getJson(route('staff.orders.location', $order))->assertOk()->assertJsonPath('pin.lat', -6.7924);
 
-        // Access is logged, polling at most once per 10 minutes per person.
         $this->actingAs($rider->user)->getJson(route('rider.location', $order))->assertOk();
         $this->assertSame(1, LocationAccessLog::where('order_id', $order->id)->where('user_id', $rider->user_id)->where('action', 'live_feed')->count());
         $this->assertSame(1, LocationAccessLog::where('order_id', $order->id)->where('user_id', $rider->user_id)->where('action', 'view_page')->count());
 
-        // Reassigned → the previous rider loses access.
         $this->workflow->assignRider($order->refresh(), $other);
         $this->actingAs($rider->user)->getJson(route('rider.location', $order))->assertNotFound();
         $this->actingAs($other->user)->getJson(route('rider.location', $order))->assertOk();
@@ -310,8 +295,6 @@ class GpsDeliveryLocationTest extends TestCase
         $this->assertDatabaseHas('location_access_logs', ['order_id' => $order->id, 'user_id' => $rider->user_id, 'action' => 'channel_auth']);
     }
 
-    // 4. Optional live sharing
-
     public function test_live_sharing_updates_are_rate_limited_deduplicated_and_expire(): void
     {
         $rider = $this->rider();
@@ -328,21 +311,18 @@ class GpsDeliveryLocationTest extends TestCase
             ->assertJsonPath('stored', false)->assertJsonPath('reason', 'too_soon');
         Carbon::setTestNow($start->copy()->addSeconds(10));
         $this->actingAs($this->customer)->postJson($url, ['latitude' => -6.79241, 'longitude' => 39.20831])->assertOk()
-            ->assertJsonPath('reason', 'unchanged');                                                    // ~1 m: duplicate
+            ->assertJsonPath('reason', 'unchanged');
         Carbon::setTestNow($start->copy()->addSeconds(20));
         $this->actingAs($this->customer)->postJson($url, ['latitude' => -6.7950, 'longitude' => 39.2100, 'accuracy' => 9])->assertOk()
             ->assertJsonPath('stored', true);
         $this->assertSame(2, LocationUpdate::where('order_id', $order->id)->count());
         Event::assertDispatched(OrderLocationChanged::class, fn ($e) => $e->kind === 'live' && $e->payload['point']['lat'] === -6.795);
 
-        // Rider feed shows the live point.
         $this->actingAs($rider->user)->getJson(route('rider.location', $order))->assertJsonPath('live.status', 'active')->assertJsonPath('live.point.lat', -6.795);
 
-        // Another customer cannot push into this session.
         $other = $this->userWithRole(Access::CUSTOMER, ['email' => 'x@example.test']);
         $this->actingAs($other)->postJson($url, self::DAR)->assertNotFound();
 
-        // Time limit.
         Carbon::setTestNow($start->copy()->addMinutes((int) config('gps.live.session_minutes') + 1));
         $this->actingAs($this->customer)->postJson($url, self::DAR)->assertStatus(409)->assertJsonPath('state', 'expired');
         $this->assertSame('expired', LocationSharingSession::where('order_id', $order->id)->first()->status);
@@ -352,7 +332,7 @@ class GpsDeliveryLocationTest extends TestCase
     public function test_live_sharing_stops_on_request_and_when_the_delivery_finishes(): void
     {
         $order = $this->paidOrder(status: 'awaiting_customer_care_confirmation');
-        $this->actingAs($this->customer)->postJson(route('account.orders.live.start', $order))->assertStatus(422);  // not confirmed yet
+        $this->actingAs($this->customer)->postJson(route('account.orders.live.start', $order))->assertStatus(422);
 
         $rider = $this->rider();
         $this->workflow->transition($order, 'confirmed', $this->care);
@@ -373,7 +353,6 @@ class GpsDeliveryLocationTest extends TestCase
 
         $this->assertSame('ended', LocationSharingSession::where('order_id', $order->id)->latest('id')->first()->status);
         $this->actingAs($this->customer)->postJson(route('account.orders.live.update', $order), self::DAR)->assertStatus(409);
-        // After delivery the rider no longer sees the customer's location.
         $this->actingAs($rider->user)->getJson(route('rider.location', $order))->assertNotFound();
     }
 
@@ -390,8 +369,6 @@ class GpsDeliveryLocationTest extends TestCase
         $this->assertSame('expired', $session->fresh()->status);
         $this->assertSame(0, LocationUpdate::count());
     }
-
-    // 5. Privacy & security
 
     public function test_coordinates_never_appear_in_urls_and_location_is_allowed_by_the_browser_policy(): void
     {

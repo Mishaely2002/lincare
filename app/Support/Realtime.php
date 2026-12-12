@@ -2,10 +2,8 @@
 
 namespace App\Support;
 
-/** Browser-side settings for maps and live updates (no secrets: the Reverb app key is public by design). */
 final class Realtime
 {
-    /** Reverb connection for Laravel Echo, or null when WebSockets are not configured (maps then poll). */
     public static function echoConfig(): ?array
     {
         if (config('broadcasting.default') !== 'reverb' || blank(config('broadcasting.connections.reverb.key'))) {

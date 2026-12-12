@@ -14,7 +14,6 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
-/** Refunds owed/paid. Completed from the order page ("Record refund paid") with a transfer reference. */
 class RefundResource extends Resource
 {
     protected static ?string $model = Refund::class;

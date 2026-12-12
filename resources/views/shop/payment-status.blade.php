@@ -52,7 +52,7 @@
     if (!url) return;
     let tries = 0;
     const tick = async () => {
-        if (++tries > 40) return;                       // ~5 minutes
+        if (++tries > 40) return;
         try {
             const r = await fetch(url, {headers: {Accept: 'application/json'}});
             const d = await r.json();

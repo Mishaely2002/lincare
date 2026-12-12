@@ -68,13 +68,11 @@ class StorefrontTest extends TestCase
     {
         $this->register('asha@example.com');
 
-        // Right password, not activated: refused, with the option to resend the link.
         $this->post(route('login'), ['email' => 'asha@example.com', 'password' => 'password123'])
             ->assertSessionHasErrors('email')->assertSessionHas('activation_email', 'asha@example.com');
         $this->assertGuest();
         $this->get(route('login'))->assertSee('Resend activation link');
 
-        // Wrong password: the usual message only (does not reveal that the account exists).
         $this->post(route('login'), ['email' => 'asha@example.com', 'password' => 'wrong-pass1'])
             ->assertSessionHasErrors('email')->assertSessionMissing('activation_email');
 
@@ -85,7 +83,6 @@ class StorefrontTest extends TestCase
         $this->post(route('login'), ['email' => 'asha@example.com', 'password' => 'password123'])->assertRedirect();
         $this->assertAuthenticatedAs($user);
 
-        // Opening the link again later is harmless.
         auth()->logout();
         $this->get($user->activationUrl())->assertRedirect(route('login'))
             ->assertSessionHas('status', 'Your account is already active. Please sign in.');
@@ -98,7 +95,7 @@ class StorefrontTest extends TestCase
 
         $this->get(route('verification.verify', ['id' => $user->id, 'hash' => sha1('someone@else.test')]))
             ->assertRedirect(route('verification.notice'))->assertSessionHas('warning');
-        $this->get(route('verification.verify', ['id' => $user->id, 'hash' => sha1($user->email)]))   // unsigned
+        $this->get(route('verification.verify', ['id' => $user->id, 'hash' => sha1($user->email)]))
             ->assertRedirect(route('verification.notice'))->assertSessionHas('warning');
 
         $url = $user->activationUrl();
@@ -117,7 +114,6 @@ class StorefrontTest extends TestCase
         $this->post(route('verification.send'), ['email' => 'asha@example.com'])->assertRedirect(route('verification.notice'))->assertSessionHas('status');
         \Illuminate\Support\Facades\Mail::assertSentCount(2);
 
-        // Unknown or already-active addresses: same answer, no email.
         $this->post(route('verification.send'), ['email' => 'nobody@example.com'])->assertSessionHas('status');
         $active = $this->userWithRole(Access::CUSTOMER);
         $this->post(route('verification.send'), ['email' => $active->email])->assertSessionHas('status');
@@ -180,18 +176,14 @@ class StorefrontTest extends TestCase
     {
         $admin = $this->userWithRole(Access::SUPER_ADMIN, ['password' => 'secret123']);
 
-        // They opened a customer page first, so the shop remembered it…
         $this->get(route('account.dashboard'))->assertRedirect(route('login'));
-        // …but staff still go to the admin panel.
         $this->post(route('login'), ['email' => $admin->email, 'password' => 'secret123'])->assertRedirect(url('/admin'));
 
-        // An admin page they were trying to open is kept.
         auth()->logout();
         $this->get(url('/admin/orders'));
         session(['url.intended' => url('/admin/orders')]);
         $this->post(route('login'), ['email' => $admin->email, 'password' => 'secret123'])->assertRedirect(url('/admin/orders'));
 
-        // Customers still return to where they were going.
         auth()->logout();
         $customer = $this->userWithRole(Access::CUSTOMER, ['password' => 'secret123']);
         $this->get(route('account.orders.index'))->assertRedirect(route('login'));

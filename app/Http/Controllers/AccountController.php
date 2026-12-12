@@ -16,31 +16,21 @@ use Illuminate\Validation\Rules\Password;
 
 class AccountController extends Controller
 {
-    /**
-     * Customer hub: the cart ready to confirm (request delivery → pay with
-     * ClickPesa), orders still awaiting payment, a live tracker for the
-     * current order, and smart shortcuts (buy again, picks, wishlist deals).
-     * Everything is read from MySQL; payment state only changes via ClickPesa.
-     */
     public function dashboard(Request $request, CartService $cart)
     {
         $user = $request->user();
         $productWith = ['category', 'inventory', 'images', 'unit'];
 
-        // Cart (prices/stock re-checked; a guest cart was merged at sign-in).
         $cartResult = $cart->revalidate();
         $cartSubtotal = (int) $cartResult['subtotal'];
 
-        // Orders still waiting for payment (window open) → "Complete payment".
         $awaitingPayment = $user->orders()->where('status', 'pending_payment')->where('payment_status', '!=', 'paid')
             ->with(['items', 'payments'])->latest()->get()->filter->paymentWindowOpen()->values();
 
-        // The most recent order that is paid and on its way.
         $activeOrder = $user->orders()
             ->whereIn('status', ['awaiting_customer_care_confirmation', 'confirmed', 'processing', 'ready_for_dispatch', 'out_for_delivery', 'delivered'])
             ->with('items')->latest()->first();
 
-        // Buy again: products this customer has paid for, most-bought first.
         $boughtCounts = OrderItem::query()
             ->whereHas('order', fn ($query) => $query->where('user_id', $user->id)->whereIn('payment_status', ['paid', 'refunded']))
             ->whereNotNull('product_id')
@@ -49,7 +39,6 @@ class AccountController extends Controller
         $buyAgain = Product::visible()->with($productWith)->whereIn('id', $boughtCounts->keys())->get()
             ->sortByDesc(fn ($p) => $boughtCounts[$p->id] ?? 0)->take(3)->values();
 
-        // Picks: from the categories they buy or save most, not yet bought.
         $wishlistProductIds = $user->wishlistItems()->pluck('product_id');
         $categoryIds = Product::whereIn('id', $boughtCounts->keys()->merge($wishlistProductIds))->pluck('category_id')->unique();
         $exclude = $boughtCounts->keys()->merge($wishlistProductIds)->merge($cartResult['items']->pluck('product_id'));
@@ -59,7 +48,6 @@ class AccountController extends Controller
             ->orderByRaw('CASE WHEN compare_at_price > price THEN 0 ELSE 1 END')->latest()
             ->limit(3)->get();
 
-        // Wishlist items that are now on offer or running low.
         $wishlistDeals = Product::visible()->with($productWith)->whereIn('id', $wishlistProductIds)->get()
             ->filter(fn ($p) => ($p->compare_at_price && $p->compare_at_price > $p->price)
                 || ($p->availableQuantity() > 0 && $p->availableQuantity() <= ($p->inventory?->low_stock_threshold ?? 0)))
@@ -129,14 +117,12 @@ class AccountController extends Controller
         abort_if($user->isStaff(), 403, 'Staff accounts are managed by an administrator.');
 
         Auth::logout();
-        DB::transaction(fn () => $user->delete()); // addresses, cart and wishlist cascade
+        DB::transaction(fn () => $user->delete());
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
         return redirect()->route('shop.home')->with('status', 'Your account and saved details have been deleted.');
     }
-
-    // ── Addresses ─────────────────────────────────────────────
 
     public function addresses(Request $request)
     {

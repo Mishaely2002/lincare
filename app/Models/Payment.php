@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 
-/** One ClickPesa checkout attempt for an order. Only server-side verification marks it paid. */
 class Payment extends Model
 {
     public const STATUSES = [
@@ -45,7 +44,6 @@ class Payment extends Model
         return in_array($this->status, ['pending', 'processing'], true);
     }
 
-    /** ClickPesa orderReference must be alphanumeric and unique per attempt. */
     public static function newReference(Order $order): string
     {
         $base = preg_replace('/[^A-Z0-9]/', '', strtoupper($order->order_number));

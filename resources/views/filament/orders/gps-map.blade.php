@@ -1,5 +1,4 @@
 @php
-    /** @var \App\Models\Order $order */
     $order = $getRecord();
 @endphp
 <div wire:ignore>

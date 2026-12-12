@@ -8,7 +8,6 @@ use Carbon\CarbonImmutable;
 use Filament\Widgets\ChartWidget;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 
-/** Verified sales for the selected period vs the previous period, bucketed by week (or month for a year). */
 class SalesAnalyticsChart extends ChartWidget
 {
     use InteractsWithPageFilters;
@@ -66,7 +65,6 @@ class SalesAnalyticsChart extends ChartWidget
         ];
     }
 
-    /** @return array{0: list<string>, 1: list<int>} */
     private function buckets(CarbonImmutable $start, CarbonImmutable $end, bool $byMonth, ?int $count = null): array
     {
         $labels = [];

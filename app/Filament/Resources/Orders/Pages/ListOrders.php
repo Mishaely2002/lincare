@@ -8,7 +8,6 @@ use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
 use Illuminate\Database\Eloquent\Builder;
 
-/** Work queues: Customer Care first, then fulfilment and delivery. */
 class ListOrders extends ListRecords
 {
     protected static string $resource = OrderResource::class;

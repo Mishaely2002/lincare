@@ -2,7 +2,6 @@
 @php
     use App\Models\Order;
     use App\Support\Money;
-    // First time the order reached each status (actual timestamps only — no estimates).
     $reached = $order->histories->filter(fn ($h) => $h->from_status !== $h->to_status)
         ->groupBy('to_status')->map(fn ($g) => $g->first()->created_at);
     $currentIndex = array_search($order->status, Order::FLOW, true);
@@ -30,7 +29,6 @@
     </div>
 </div>
 
-{{-- Pay now --}}
 @if ($order->paymentWindowOpen())
     <div class="mt-6 card border-red/30 bg-red/5 p-5">
         <p class="font-semibold text-deep">Payment needed</p>
@@ -42,7 +40,6 @@
     </div>
 @endif
 
-{{-- Delivery code --}}
 @if ($order->status === 'out_for_delivery' && $order->delivery_otp)
     <div class="mt-6 card border-brand bg-brand-50 p-5 text-center">
         <p class="text-xs font-bold uppercase tracking-wider text-muted">Your delivery code</p>
@@ -52,7 +49,6 @@
     </div>
 @endif
 
-{{-- Confirm receipt --}}
 @if ($order->status === 'delivered')
     <div class="mt-6 card border-[#0F7A3D]/30 bg-[#E7F6EC] p-5">
         <p class="font-semibold text-deep">Did you receive everything?</p>
@@ -65,7 +61,6 @@
     <div class="mt-6 alert-info alert"><x-lc-icon name="info" class="size-5 shrink-0" /><p>You asked to cancel this order on {{ $order->cancellation_requested_at->format('d M, H:i') }}. Customer Care will contact you.</p></div>
 @endif
 
-{{-- Timeline --}}
 <div class="mt-6 card p-5">
     <h3 class="text-base font-semibold mb-4">Order progress</h3>
     @if ($order->status === 'cancelled')
@@ -115,7 +110,6 @@
     </div>
 </div>
 
-{{-- GPS delivery location (optional, customer-controlled) --}}
 @php
     $gps = app(\App\Services\GpsLocationService::class);
     $pin = $order->currentGpsLocation;
@@ -211,7 +205,6 @@
     </dl>
 </div>
 
-{{-- Cancel --}}
 @if ($order->canBeCancelledByCustomer())
     <details class="mt-6 card p-5">
         <summary class="cursor-pointer font-semibold text-deep">Cancel this order</summary>

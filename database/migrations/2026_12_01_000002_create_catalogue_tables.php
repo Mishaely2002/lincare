@@ -4,12 +4,6 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-/**
- * Catalogue schema.
- *
- * Money rule: all TZS amounts are stored as unsigned integers of whole
- * shillings (TZS has no minor unit in everyday retail use). Never floats.
- */
 return new class extends Migration
 {
     public function up(): void
@@ -31,7 +25,7 @@ return new class extends Migration
 
         Schema::create('units', function (Blueprint $table) {
             $table->id();
-            $table->string('code', 20)->unique(); // kg, g, l, ml, packet, bottle, piece …
+            $table->string('code', 20)->unique();
             $table->string('name');
             $table->string('name_sw')->nullable();
             $table->boolean('is_active')->default(true);
@@ -50,13 +44,13 @@ return new class extends Migration
             $table->foreignId('category_id')->constrained('categories')->restrictOnDelete();
             $table->string('brand')->nullable();
             $table->foreignId('unit_id')->constrained('units')->restrictOnDelete();
-            $table->string('pack_size', 50)->nullable(); // e.g. "5 kg", "6 x 500 ml"
-            $table->unsignedBigInteger('price'); // whole TZS
-            $table->unsignedBigInteger('compare_at_price')->nullable(); // whole TZS, optional "was" price
+            $table->string('pack_size', 50)->nullable();
+            $table->unsignedBigInteger('price');
+            $table->unsignedBigInteger('compare_at_price')->nullable();
             $table->enum('status', ['draft', 'published', 'archived'])->default('draft');
             $table->boolean('is_featured')->default(false);
             $table->unsignedInteger('max_per_order')->nullable();
-            $table->json('tags')->nullable(); // approved search tags / alternative names
+            $table->json('tags')->nullable();
             $table->json('attributes')->nullable();
             $table->timestamp('published_at')->nullable();
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();

@@ -8,7 +8,6 @@ use App\Models\DailyReport;
 use Carbon\CarbonImmutable;
 use Throwable;
 
-/** Shows a stored daily report exactly as emailed (administrators only). */
 class DailyReportPreviewController extends Controller
 {
     public function __invoke(string $date)

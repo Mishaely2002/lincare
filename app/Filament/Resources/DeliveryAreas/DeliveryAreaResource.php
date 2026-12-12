@@ -24,7 +24,6 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Validation\Rules\Unique;
 use UnitEnum;
 
-/** Where we deliver (region → district → ward) and what each area costs. */
 class DeliveryAreaResource extends Resource
 {
     protected static ?string $model = DeliveryArea::class;

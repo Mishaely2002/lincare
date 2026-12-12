@@ -10,10 +10,6 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-/**
- * Generates the daily management report for a Tanzania business day and
- * emails it once to each management recipient (scheduled 23:59 EAT).
- */
 class SendDailyReport extends Command
 {
     protected $signature = 'reports:daily

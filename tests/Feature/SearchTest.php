@@ -8,11 +8,6 @@ use App\Models\SearchSynonym;
 use App\Services\ProductSearch;
 use Tests\TestCase;
 
-/**
- * Tests run with the Scout "collection" driver, so these exercise the MySQL
- * fallback search and the index-eligibility rules. Typo tolerance itself is
- * provided by Meilisearch and verified against the running engine (see README).
- */
 class SearchTest extends TestCase
 {
     private function search(string $q, array $filters = [], string $sort = 'relevance')

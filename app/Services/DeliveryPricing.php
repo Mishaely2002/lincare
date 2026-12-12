@@ -5,15 +5,6 @@ namespace App\Services;
 use App\Models\DeliveryArea;
 use App\Models\Setting;
 
-/**
- * Server-side delivery charge. The browser never sends a fee.
- *
- * Business rule: delivery is FREE when the PRODUCT subtotal is at least the
- * configured threshold (default TSh 70,000) and, for orders tied to a delivery
- * area, that area is in Dar es Salaam and free-delivery eligible. Orders placed
- * with the customer's shared location (no area chosen) pay the standard fee from
- * Settings. Total = product subtotal + delivery fee.
- */
 class DeliveryPricing
 {
     public const FREE_REGION = 'Dar es Salaam';
@@ -23,17 +14,6 @@ class DeliveryPricing
         return strcasecmp(trim((string) $region), self::FREE_REGION) === 0;
     }
 
-    /** Does a product subtotal reach the free-delivery threshold? */
-    public static function meetsThreshold(int $subtotal): bool
-    {
-        return $subtotal >= Setting::int('free_delivery_threshold');
-    }
-
-    /**
-     * Progress towards free delivery for a cart (area not chosen yet).
-     *
-     * @return array{threshold:int, remaining:int, percent:int, qualifies:bool, region:string}
-     */
     public static function progress(int $subtotal): array
     {
         $threshold = max(0, Setting::int('free_delivery_threshold'));
@@ -47,10 +27,6 @@ class DeliveryPricing
         ];
     }
 
-    /**
-     * @param  ?DeliveryArea  $area  null = delivery to the customer's shared location (standard fee)
-     * @return array{subtotal:int, delivery_fee:int, total:int, free_delivery:bool, free_area:bool, threshold:int, base_fee:int, area_id:?int, area:string, amount_to_free:int}
-     */
     public function quote(?DeliveryArea $area, int $subtotal): array
     {
         $threshold = Setting::int('free_delivery_threshold');

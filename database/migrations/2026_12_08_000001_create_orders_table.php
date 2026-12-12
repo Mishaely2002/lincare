@@ -11,7 +11,6 @@ return new class extends Migration
         Schema::create('orders', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
-            // Guest orders: the cart token of the browser that placed them (one guest may place many orders).
             $table->string('session_id')->nullable();
             $table->string('order_number')->unique();
             $table->string('status')->default('pending');

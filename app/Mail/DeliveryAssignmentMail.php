@@ -12,12 +12,6 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 
-/**
- * Rider emails.
- * - assigned: full delivery details, for the rider now responsible only
- * - removed:  "assignment updated" for the previous rider — no customer data
- * No payment information is ever included.
- */
 class DeliveryAssignmentMail extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels, TracksEmailLog;
@@ -33,7 +27,6 @@ class DeliveryAssignmentMail extends Mailable implements ShouldQueue
 
     public function envelope(): Envelope
     {
-        // Agreed subject for new assignments; the order reference is in the email body.
         return new Envelope(subject: $this->kind === 'removed'
             ? 'Delivery Assignment Updated – '.$this->order->order_number
             : 'NEW DELIVERY ASSIGNED – LINCARE SUPERMARKET');
@@ -63,7 +56,6 @@ class DeliveryAssignmentMail extends Mailable implements ShouldQueue
         return ['order_id' => $this->order->id, 'rider_id' => $this->rider->id, 'kind' => $this->kind];
     }
 
-    /** Admin preview only (never sent): show the email even if the order has since moved to another rider. */
     public static function rebuildForPreview(array $payload): ?static
     {
         $order = Order::find($payload['order_id'] ?? null);
@@ -79,7 +71,6 @@ class DeliveryAssignmentMail extends Mailable implements ShouldQueue
         if (! $order || ! $rider) {
             return null;
         }
-        // Never resend customer details to a rider who no longer holds the order.
         $kind = (string) ($payload['kind'] ?? 'assigned');
         if ($kind === 'assigned' && $order->rider_id !== $rider->id) {
             return null;

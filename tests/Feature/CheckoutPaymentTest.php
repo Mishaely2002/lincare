@@ -20,7 +20,6 @@ use Tests\TestCase;
 
 class CheckoutPaymentTest extends TestCase
 {
-    /** What the faked ClickPesa status API reports. */
     private string $cpStatus = 'PENDING';
 
     private ?int $cpAmount = null;
@@ -73,7 +72,6 @@ class CheckoutPaymentTest extends TestCase
         ];
     }
 
-    /** Signed-in customer with `qty` × product in the cart who has placed an order. */
     private function placeOrder(int $price = 10000, int $qty = 2, int $stock = 10): array
     {
         $this->fakeClickPesa();
@@ -87,8 +85,6 @@ class CheckoutPaymentTest extends TestCase
 
         return [$customer, $product, Order::latest('id')->firstOrFail()];
     }
-
-    // ── Cart / sign-in ─────────────────────────────────────────
 
     public function test_guest_must_sign_in_at_checkout_and_returns_with_cart(): void
     {
@@ -115,18 +111,16 @@ class CheckoutPaymentTest extends TestCase
         $this->get(route('checkout'))->assertOk()->assertSee($product->name);
     }
 
-    // ── Delivery pricing ───────────────────────────────────────
-
     public function test_delivery_fee_is_charged_below_threshold_and_free_from_threshold_in_dar(): void
     {
         $customer = $this->userWithRole(Access::CUSTOMER);
         $cheap = Product::factory()->published()->withStock(20)->create(['price' => 30000]);
 
-        $this->actingAs($customer)->post(route('cart.add'), ['product_id' => $cheap->id, 'quantity' => 2]); // 60,000 (< 70,000)
+        $this->actingAs($customer)->post(route('cart.add'), ['product_id' => $cheap->id, 'quantity' => 2]);
         $this->post(route('checkout.store'), $this->details(['delivery_fee' => 0, 'total' => 1]));
         $this->get(route('checkout.review'))->assertOk()->assertSee('TSh 3,000')->assertSee('TSh 63,000')->assertSee('TSh 10,000 more');
 
-        $this->post(route('cart.add'), ['product_id' => $cheap->id, 'quantity' => 1]);                     // 90,000
+        $this->post(route('cart.add'), ['product_id' => $cheap->id, 'quantity' => 1]);
         $this->get(route('checkout.review'))->assertOk()->assertSee('FREE')->assertSee('TSh 90,000');
     }
 
@@ -135,17 +129,15 @@ class CheckoutPaymentTest extends TestCase
         $customer = $this->userWithRole(Access::CUSTOMER);
         $product = Product::factory()->published()->withStock(20)->create(['price' => 35000]);
 
-        $this->actingAs($customer)->post(route('cart.add'), ['product_id' => $product->id, 'quantity' => 2]); // 70,000 exactly
+        $this->actingAs($customer)->post(route('cart.add'), ['product_id' => $product->id, 'quantity' => 2]);
         $this->post(route('checkout.store'), $this->details());
         $this->get(route('checkout.review'))->assertOk()->assertSee('FREE')->assertSee('TSh 70,000');
 
-        // Orders placed with the shared location pay the standard fee from Settings below the threshold.
         $quote = app(\App\Services\DeliveryPricing::class)->quote(null, 69999);
         $this->assertFalse($quote['free_delivery']);
         $this->assertSame(3000, $quote['delivery_fee']);
         $this->assertSame(1, $quote['amount_to_free']);
 
-        // Area pricing still works for areas Customer Care records (outside Dar es Salaam: area fee, never free).
         $pwani = DeliveryArea::create(['region' => 'Pwani', 'district' => 'Kibaha', 'ward' => 'Mailimoja', 'delivery_fee' => 9000]);
         $this->assertSame(9000, app(\App\Services\DeliveryPricing::class)->quote($pwani, 70000)['delivery_fee']);
     }
@@ -156,24 +148,18 @@ class CheckoutPaymentTest extends TestCase
         $product = Product::factory()->published()->withStock(20)->create(['price' => 5000]);
         $this->actingAs($customer)->post(route('cart.add'), ['product_id' => $product->id, 'quantity' => 1]);
 
-        // No region, district, ward or street fields any more.
         $this->get(route('checkout'))->assertOk()->assertSee('Share my location')
             ->assertDontSee('name="delivery_area_id"', false)->assertDontSee('name="street"', false);
 
-        // Neither a pin nor a landmark: asked to share the location.
         $this->post(route('checkout.store'), $this->details(['landmark' => '']))->assertSessionHasErrors(['gps_latitude', 'landmark']);
 
-        // GPS pin only: accepted, standard fee.
         $this->post(route('checkout.store'), $this->details(['landmark' => '', 'gps_latitude' => '-6.6612', 'gps_longitude' => '39.2145', 'gps_accuracy' => '12']))
             ->assertRedirect(route('checkout.review'));
         $this->get(route('checkout.review'))->assertOk()->assertSee('GPS location shared')->assertSee('TSh 3,000')->assertSee('TSh 8,000');
 
-        // Landmark only (location could not be shared): accepted; Customer Care confirms by phone.
         $this->post(route('checkout.store'), $this->details())->assertRedirect(route('checkout.review'));
         $this->get(route('checkout.review'))->assertOk()->assertSee('Customer Care will call you');
     }
-
-    // ── Placing orders / ClickPesa ─────────────────────────────
 
     public function test_orders_cannot_be_placed_without_clickpesa_credentials(): void
     {
@@ -227,7 +213,7 @@ class CheckoutPaymentTest extends TestCase
     {
         [, , $order] = $this->placeOrder();
         $payment = $order->payments()->first();
-        $this->cpStatus = 'FAILED';    // what ClickPesa's API really says
+        $this->cpStatus = 'FAILED';
 
         $this->postJson(route('payments.clickpesa.webhook'), [
             'event' => 'PAYMENT RECEIVED',
@@ -257,8 +243,6 @@ class CheckoutPaymentTest extends TestCase
         $this->assertSame('M-PESA', $payment->fresh()->channel);
         $this->assertSame(1, $order->histories()->where('to_status', 'awaiting_customer_care_confirmation')->count(), 'No duplicate transitions');
         Mail::assertQueued(OrderStatusMail::class, fn ($m) => $m->event === 'payment_verified');
-        // Customer: payment_pending + payment_verified. Customer Care (ops@): checkout started, new order
-        // (confirm location) and 1 payment alert. Repeated webhooks add nothing — no duplicates.
         Mail::assertQueued(\App\Mail\EventNotificationMail::class, fn ($m) => $m->event->type === 'order.placed' && $m->hasTo('ops@example.test'));
         Mail::assertQueued(\App\Mail\EventNotificationMail::class, fn ($m) => $m->event->type === 'checkout.started');
         Mail::assertQueuedCount(5);
@@ -269,7 +253,7 @@ class CheckoutPaymentTest extends TestCase
     {
         [, , $order] = $this->placeOrder();
         $this->cpStatus = 'SUCCESS';
-        $this->cpAmount = 100;   // customer paid less
+        $this->cpAmount = 100;
 
         app(PaymentService::class)->verifyOrder($order);
 
@@ -286,7 +270,7 @@ class CheckoutPaymentTest extends TestCase
         $this->assertSame(3, $product->inventory()->value('quantity_reserved'));
 
         $this->travel(61)->minutes();
-        $this->travel(31)->minutes();        // past the grace period for "processing" attempts
+        $this->travel(31)->minutes();
         $this->artisan('orders:expire-unpaid')->assertSuccessful();
 
         $order->refresh();
@@ -305,7 +289,6 @@ class CheckoutPaymentTest extends TestCase
         $this->artisan('orders:expire-unpaid');
         $this->assertSame('cancelled', $order->fresh()->status);
 
-        // The money arrives later; the open attempt was cancelled, so re-open it as ClickPesa would report it.
         $payment = $order->payments()->first();
         $payment->update(['status' => 'processing']);
         $this->cpStatus = 'SUCCESS';

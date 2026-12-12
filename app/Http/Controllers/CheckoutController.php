@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\DeliveryArea;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Setting;
@@ -18,18 +17,12 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
-/**
- * Checkout (signed-in customers only): delivery details → review → place
- * order → ClickPesa hosted payment. All prices and fees are computed here
- * from MySQL; nothing price-related from the browser is used.
- */
 class CheckoutController extends Controller
 {
     private const DRAFT = 'checkout.draft';
 
     public function __construct(private CartService $cart, private DeliveryPricing $pricing) {}
 
-    /** Step 1 — delivery details. */
     public function index(Request $request)
     {
         $result = $this->cart->revalidate();
@@ -46,7 +39,6 @@ class CheckoutController extends Controller
             'issues' => $result['issues'],
             'user' => $user,
             'draft' => $draft,
-            // The default saved address's map pin, offered when nothing was shared in this checkout yet.
             'savedPin' => filled($draft['gps_latitude'] ?? null) ? null
                 : $user?->addresses()->whereNotNull('latitude')->whereNotNull('longitude')->orderByDesc('is_default')->latest('updated_at')->first(),
             'threshold' => Setting::int('free_delivery_threshold'),
@@ -56,7 +48,6 @@ class CheckoutController extends Controller
         ]);
     }
 
-    /** Step 1 submit — validate and keep the details for the review step. */
     public function store(Request $request)
     {
         if ($this->cart->revalidate()['items']->isEmpty()) {
@@ -70,8 +61,6 @@ class CheckoutController extends Controller
             'house_number' => ['nullable', 'string', 'max:100'],
             'landmark' => ['nullable', 'string', 'max:160', 'required_without:gps_latitude'],
             'delivery_instructions' => ['nullable', 'string', 'max:500'],
-            // The delivery location: the customer's GPS pin (filled by the browser only after they allowed it),
-            // or, when the phone cannot share one, a landmark that Customer Care confirms by phone.
             'gps_latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:gps_longitude', 'required_without:landmark'],
             'gps_longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:gps_latitude'],
             'gps_accuracy' => ['nullable', 'numeric', 'min:0', 'max:100000'],
@@ -94,7 +83,6 @@ class CheckoutController extends Controller
 
         $request->session()->put(self::DRAFT, $data);
 
-        // Customer Care: customer reached checkout (once per customer per day).
         $quote = $this->pricing->quote(null, $this->cart->revalidate()['subtotal']);
         app(\App\Services\Notifications\NotificationCenter::class)->record('checkout.started', 'user:'.$request->user()->id.':'.now()->toDateString(),
             subject: $request->user(), data: [
@@ -105,7 +93,6 @@ class CheckoutController extends Controller
         return redirect()->route('checkout.review');
     }
 
-    /** Step 2 — review everything before paying. */
     public function review(Request $request, PaymentService $payments)
     {
         [$draft, $area, $redirect] = $this->draftOrRedirect($request);
@@ -132,7 +119,6 @@ class CheckoutController extends Controller
         ]);
     }
 
-    /** Step 3 — create the order (stock reserved) and send the customer to ClickPesa. */
     public function place(Request $request, PaymentService $payments, OrderWorkflow $workflow, OrderNotifier $notifier)
     {
         [$draft, $area, $redirect] = $this->draftOrRedirect($request);
@@ -146,7 +132,6 @@ class CheckoutController extends Controller
 
         $user = $request->user();
 
-        // One placement at a time per customer (double clicks, two tabs).
         $lock = Cache::lock('checkout:user:'.$user->id, 30);
         if (! $lock->get()) {
             return redirect()->route('checkout.review')->with('error', 'Your order is already being placed. Please wait a moment.');
@@ -159,7 +144,6 @@ class CheckoutController extends Controller
             }
 
             $quote = $this->pricing->quote($area, $result['subtotal']);
-            // Anything changed since the customer reviewed? Show the new totals first.
             if ($result['issues'] || $request->session()->get(self::DRAFT.'.fingerprint') !== $this->fingerprint($result['items'], $quote)) {
                 return redirect()->route('checkout.review')->with('issues', $result['issues'] ?: ['Your order total changed. Please review it again before paying.']);
             }
@@ -172,7 +156,6 @@ class CheckoutController extends Controller
                         'customer_name' => $draft['customer_name'],
                         'customer_phone' => $draft['customer_phone'],
                         'customer_email' => $draft['customer_email'],
-                        // Located by the shared GPS pin; Customer Care can add district / ward when confirming.
                         'delivery_area_id' => $area?->id,
                         'region' => $area?->region,
                         'district' => $area?->district,
@@ -203,8 +186,8 @@ class CheckoutController extends Controller
                         ]);
                     }
 
-                    $workflow->reserveStock($order);           // row-locked; throws if stock ran out
-                    app(\App\Services\DeliveryCoordinator::class)->open($order);   // location: awaiting confirmation
+                    $workflow->reserveStock($order);
+                    app(\App\Services\DeliveryCoordinator::class)->open($order);
                     $workflow->history($order, null, 'pending_payment', 'Order placed; awaiting ClickPesa payment', $user);
                     $this->cart->current(create: false)?->items()->delete();
 
@@ -215,7 +198,6 @@ class CheckoutController extends Controller
             }
 
             $request->session()->forget(self::DRAFT);
-            // GPS pin shared at checkout is saved against the new order (never blocks the order).
             if (filled($draft['gps_latitude'] ?? null)) {
                 rescue(fn () => app(\App\Services\GpsLocationService::class)->share($order, $user, [
                     'latitude' => $draft['gps_latitude'], 'longitude' => $draft['gps_longitude'],
@@ -225,7 +207,6 @@ class CheckoutController extends Controller
             }
             AuditLogger::log('order.created', $order, null, ['order_number' => $order->order_number, 'total' => $order->total]);
             $notifier->customer($order, 'payment_pending');
-            // Customer Care: new order → call the customer to confirm the delivery location.
             $center = app(\App\Services\Notifications\NotificationCenter::class);
             $center->record('order.placed', 'order:'.$order->id, $order);
             if ($quote['free_delivery']) {
@@ -245,7 +226,6 @@ class CheckoutController extends Controller
         }
     }
 
-    /** @return array{0: ?array, 1: ?DeliveryArea, 2: ?\Illuminate\Http\RedirectResponse} */
     private function draftOrRedirect(Request $request): array
     {
         $draft = $request->session()->get(self::DRAFT);
@@ -253,7 +233,6 @@ class CheckoutController extends Controller
             return [null, null, redirect()->route('checkout')->with('error', 'Please share your delivery location first.')];
         }
 
-        // Orders are located by the shared pin; no delivery area is chosen at checkout.
         return [$draft, null, null];
     }
 

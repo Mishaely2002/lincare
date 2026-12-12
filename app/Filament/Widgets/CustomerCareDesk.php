@@ -10,7 +10,6 @@ use App\Support\Access;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
-/** Customer Care work at a glance: locations to confirm, rider problems, new customers, payments. */
 class CustomerCareDesk extends StatsOverviewWidget
 {
     protected static ?int $sort = -6;

@@ -23,11 +23,6 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Support\Icons\Heroicon;
 
-/**
- * Order workflow actions. Each action is shown only to users with the right
- * permission AND re-checks that permission on the server when it runs; the
- * workflow service then enforces the allowed status transitions.
- */
 class ViewOrder extends ViewRecord
 {
     protected static string $resource = OrderResource::class;
@@ -39,7 +34,6 @@ class ViewOrder extends ViewRecord
 
     public function getSubheading(): ?string
     {
-        /** @var Order $o */
         $o = $this->record;
 
         $location = in_array($o->status, ['pending_payment', 'awaiting_customer_care_confirmation', 'confirmed', 'processing', 'ready_for_dispatch'], true)
@@ -60,7 +54,6 @@ class ViewOrder extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
-            // ── Customer Care ──────────────────────────────────
             $this->step('confirm', 'Confirm order', 'confirmed', 'orders.care', Heroicon::OutlinedCheckBadge, 'success')
                 ->visible(fn () => $this->is('awaiting_customer_care_confirmation') && $this->can('orders.care') && ! $this->record->flagged_at)
                 ->modalDescription('Confirm that the customer, address and items are correct. The customer is emailed.'),
@@ -111,7 +104,6 @@ class ViewOrder extends ViewRecord
                     }),
             ])->label('Issues')->icon(Heroicon::OutlinedEllipsisVertical)->button()->color('gray'),
 
-            // ── Delivery location (Customer Care, by telephone) ─
             Action::make('callCustomer')
                 ->label(fn () => $this->record->locationConfirmed() ? 'Call customer' : 'Call Customer to Confirm Location')
                 ->icon(Heroicon::OutlinedPhone)->color('success')
@@ -225,14 +217,12 @@ class ViewOrder extends ViewRecord
             ])->label('Location')->icon(Heroicon::OutlinedMapPin)->button()->color('warning')
                 ->visible(fn () => ($this->can('orders.care') || $this->can('orders.manage')) && ! $this->is('completed', 'cancelled')),
 
-            // ── Fulfilment ─────────────────────────────────────
             $this->step('process', 'Start preparing', 'processing', ['orders.fulfil', 'orders.manage'], Heroicon::OutlinedArchiveBox)
                 ->visible(fn () => $this->is('confirmed') && ($this->can('orders.fulfil') || $this->can('orders.manage')))
                 ->modalDescription('Confirm the items are in stock and start picking.'),
             $this->step('ready', 'Ready for dispatch', 'ready_for_dispatch', ['orders.fulfil', 'orders.manage'], Heroicon::OutlinedCube)
                 ->visible(fn () => $this->is('processing') && ($this->can('orders.fulfil') || $this->can('orders.manage'))),
 
-            // ── Delivery ───────────────────────────────────────
             Action::make('assignRider')->label(fn () => $this->record->rider_id ? 'Reassign rider' : 'Assign rider')
                 ->icon(Heroicon::OutlinedTruck)->color('primary')
                 ->visible(fn () => $this->is('confirmed', 'processing', 'ready_for_dispatch') && $this->can('orders.manage'))
@@ -260,7 +250,6 @@ class ViewOrder extends ViewRecord
                 ->visible(fn () => $this->is('delivered') && $this->can('orders.manage'))
                 ->modalDescription('Use when the customer has confirmed receipt by phone.'),
 
-            // ── Cancellation & refunds ─────────────────────────
             Action::make('cancel')->label('Cancel order')->icon(Heroicon::OutlinedXCircle)->color('danger')
                 ->visible(fn () => app(OrderWorkflow::class)->canTransition($this->record, 'cancelled') && $this->can('orders.manage'))
                 ->modalDescription(fn () => $this->record->isPaid()
@@ -303,7 +292,6 @@ class ViewOrder extends ViewRecord
         return (bool) auth()->user()?->can($permission);
     }
 
-    /** Server-side permission check (never rely on hidden buttons). */
     private function guard(array $permissions): void
     {
         $user = auth()->user();
@@ -325,7 +313,6 @@ class ViewOrder extends ViewRecord
     private function done(string $message): void
     {
         Notification::make()->success()->title($message)->send();
-        // Header actions are cached per request: reload so the right buttons show for the new status.
         $this->redirect(OrderResource::getUrl('view', ['record' => $this->record]));
     }
 }

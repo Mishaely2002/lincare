@@ -39,11 +39,11 @@ class ProductImportTest extends TestCase
     public function test_validation_reports_row_level_errors_and_nothing_is_written(): void
     {
         $csv = "sku,name,category,unit,price,barcode\n"
-            ."R-1,Rice 1kg,Grains > Rice,kg,3800,111\n"           // valid
-            ."R-2,Rice 2kg,Unknown,kg,abc,\n"                     // bad category + price
-            ."R-1,Duplicate,rice,kg,100,\n"                       // duplicate SKU in file
-            .",No sku,rice,kg,100,\n"                             // missing SKU
-            ."R-3,Rice 3kg,rice,litres,500,111\n";                // unknown unit + duplicate barcode
+            ."R-1,Rice 1kg,Grains > Rice,kg,3800,111\n"
+            ."R-2,Rice 2kg,Unknown,kg,abc,\n"
+            ."R-1,Duplicate,rice,kg,100,\n"
+            .",No sku,rice,kg,100,\n"
+            ."R-3,Rice 3kg,rice,litres,500,111\n";
 
         $import = $this->makeImport($csv);
         $this->service->validate($import);
@@ -51,7 +51,7 @@ class ProductImportTest extends TestCase
 
         $this->assertSame('validated', $import->status);
         $this->assertSame(5, $import->total_rows);
-        $this->assertSame(0, $import->valid_rows); // R-1 is invalid because it is duplicated
+        $this->assertSame(0, $import->valid_rows);
         $this->assertSame(5, $import->invalid_rows);
         $this->assertSame(0, Product::count(), 'Validation must not write products');
 
@@ -148,7 +148,6 @@ class ProductImportTest extends TestCase
         return ob_get_clean();
     }
 
-    /** @param array<string, string> $files */
     private function makeZip(array $files): string
     {
         $path = 'imports/images/test.zip';
@@ -169,9 +168,9 @@ class ProductImportTest extends TestCase
         $admin = $this->userWithRole(Access::PRODUCT_MANAGER);
         $import = $this->makeImport(
             "sku,name,category,unit,price,images\n"
-            ."R-1,Rice 1,rice,kg,100,\n"                          // auto-match R-1.jpg + R-1_2.jpg
-            ."R-2,Rice 2,rice,kg,100,photos/front.png|R-2.jpg\n"  // explicit list, in this order
-            ."R-3,Rice 3,rice,kg,100,\n",                        // no photos: still imported
+            ."R-1,Rice 1,rice,kg,100,\n"
+            ."R-2,Rice 2,rice,kg,100,photos/front.png|R-2.jpg\n"
+            ."R-3,Rice 3,rice,kg,100,\n",
             'upsert', $admin);
         $import->update(['images_zip_path' => $this->makeZip([
             'R-1_2.jpg' => $this->jpeg(), 'R-1.jpg' => $this->jpeg(),
@@ -191,7 +190,7 @@ class ProductImportTest extends TestCase
         $r2 = Product::where('sku', 'R-2')->first();
         $this->assertStringEndsWith('.png', $r2->images[0]->path, 'Listed order is kept: front.png is the main photo');
         $this->assertCount(0, Product::where('sku', 'R-3')->first()->images);
-        $this->assertSame(4, $import->fresh()->images_added); // R-1: 2 photos, R-2: 2 photos
+        $this->assertSame(4, $import->fresh()->images_added);
     }
 
     public function test_missing_or_fake_images_are_reported_and_nothing_is_written_for_that_row(): void
@@ -235,7 +234,6 @@ class ProductImportTest extends TestCase
         $withPhoto->images()->create(['path' => 'products/old.jpg']);
         $noPhoto = Product::factory()->create(['sku' => 'R-2']);
 
-        // Updated CSV data (new price) with a ZIP holding photos for both SKUs, and an explicit list for R-1.
         $import = $this->makeImport("sku,price,images\nR-1,1200,R-1.jpg\nR-2,,\n", 'update', $admin);
         $import->update(['images_zip_path' => $this->makeZip(['R-1.jpg' => $this->jpeg(), 'R-2.jpg' => $this->jpeg()])]);
         $this->service->validate($import->fresh());
@@ -245,12 +243,10 @@ class ProductImportTest extends TestCase
         $this->assertSame('0 current image(s)', $import->rows()->where('row_number', 3)->first()->changes['images']['from']);
         $this->service->commit($import->fresh(), $admin);
 
-        // R-1: data updated, photo untouched.
         $withPhoto->refresh();
         $this->assertSame(1200, (int) $withPhoto->price);
         $this->assertSame(['products/old.jpg'], $withPhoto->images->pluck('path')->all());
         Storage::disk('public')->assertExists('products/old.jpg');
-        // R-2 had no photo: it gets the one from the ZIP.
         $noPhoto->refresh();
         $this->assertCount(1, $noPhoto->images);
         Storage::disk('public')->assertExists($noPhoto->images[0]->path);
@@ -258,7 +254,6 @@ class ProductImportTest extends TestCase
 
         $product = $noPhoto;
 
-        // Exported image URLs fed back in are recognised as "no change".
         $urls = $product->images->map->url->implode('|');
         $again = $this->makeImport("sku,images\nR-2,{$urls}\n", 'update', $admin);
         $this->service->validate($again);
@@ -282,7 +277,6 @@ class ProductImportTest extends TestCase
         @unlink("$dir/t.xlsx");
         @unlink("$dir/e.csv");
     }
-    /** The real admin form: a CSV saved with a UTF-8 BOM (as Excel and the sample file do) plus a photo ZIP. */
     public function test_admin_can_upload_a_csv_and_photo_zip_through_the_import_form(): void
     {
         \Illuminate\Support\Facades\Bus::fake();
@@ -310,7 +304,6 @@ class ProductImportTest extends TestCase
         $this->assertSame("product-images.zip", $import->images_zip_filename);
         Storage::disk("local")->assertExists($import->path);
         Storage::disk("local")->assertExists($import->images_zip_path);
-        // Checked right after the response: works without a queue worker (shared hosting).
         \Illuminate\Support\Facades\Bus::assertDispatchedAfterResponse(\App\Jobs\ValidateProductImport::class);
     }
 }

@@ -35,7 +35,6 @@ use Filament\Support\Icons\Heroicon;
 use Throwable;
 use UnitEnum;
 
-/** Admin → Catalogue → Search engine: status, index management, relevance settings, analytics and a live test. */
 class SearchEngine extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedMagnifyingGlassCircle;
@@ -169,7 +168,6 @@ class SearchEngine extends Page
         $data = $this->form->getState();
         $before = SearchSettings::all();
         $data['stop_words'] = array_values(array_unique(array_filter(array_map(fn ($w) => mb_strtolower(trim((string) $w)), $data['stop_words'] ?? []))));
-        // Keep the admin's ticks in the canonical priority order.
         $data['searchable_attributes'] = array_values(array_intersect(array_keys(SearchSettings::SEARCHABLE), $data['searchable_attributes'] ?? []));
 
         SearchSettings::save($data);
@@ -197,7 +195,6 @@ class SearchEngine extends Page
         }
     }
 
-    /** @return array<string, mixed> */
     private function analytics(): array
     {
         $days = $this->analyticsDays;
@@ -216,7 +213,6 @@ class SearchEngine extends Page
         ];
     }
 
-    /** @return array<string, mixed> */
     private function testResults(): array
     {
         $q = trim($this->testQuery);

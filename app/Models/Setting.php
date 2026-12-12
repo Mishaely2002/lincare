@@ -5,10 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 
-/**
- * Admin-editable business settings (Admin → Store settings).
- * Read with Setting::get('key'); defaults live in Setting::DEFAULTS.
- */
 class Setting extends Model
 {
     protected $primaryKey = 'key';
@@ -26,17 +22,16 @@ class Setting extends Model
 
     private const CACHE_KEY = 'settings.all';
 
-    /** Values used until an administrator saves the settings page. */
     public const DEFAULTS = [
-        'free_delivery_threshold' => 70000,   // free delivery in Dar es Salaam when product subtotal is AT LEAST this (TSh)
-        'default_delivery_fee' => 3000,       // TSh — placeholder, confirm with the business
-        'payment_window_minutes' => 60,       // unpaid orders are cancelled and stock released after this
-        'support_phone' => null,              // falls back to config('brand.phone')
-        'support_whatsapp' => null,           // falls back to config('brand.whatsapp')
-        'support_email' => null,              // falls back to config('brand.email')
-        'staff_alert_email' => null,          // internal notifications; falls back to support email
+        'free_delivery_threshold' => 70000,
+        'default_delivery_fee' => 3000,
+        'payment_window_minutes' => 60,
+        'support_phone' => null,
+        'support_whatsapp' => null,
+        'support_email' => null,
+        'staff_alert_email' => null,
         'delivery_hours' => null,
-        'delivery_instructions' => null,      // shown at checkout
+        'delivery_instructions' => null,
     ];
 
     public static function allValues(): array
@@ -44,7 +39,7 @@ class Setting extends Model
         try {
             $stored = Cache::rememberForever(self::CACHE_KEY, fn () => static::query()->pluck('value', 'key')->all());
         } catch (\Throwable) {
-            $stored = [];   // table missing during install
+            $stored = [];
         }
 
         return array_merge(self::DEFAULTS, $stored);
@@ -62,7 +57,6 @@ class Setting extends Model
         return (int) (self::get($key) ?? 0);
     }
 
-    /** @param array<string, mixed> $values */
     public static function put(array $values): void
     {
         foreach ($values as $key => $value) {

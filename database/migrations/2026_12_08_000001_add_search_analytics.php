@@ -4,13 +4,6 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-/**
- * Search conversion analytics (no personal data).
- *  - search_terms gains lifetime click / add-to-cart totals.
- *  - search_daily_stats keeps one row per day + term (+ product for clicks and
- *    cart adds), which powers trends, CTR, search-to-cart conversion and
- *    "most found products". product_id 0 = the term itself.
- */
 return new class extends Migration
 {
     public function up(): void

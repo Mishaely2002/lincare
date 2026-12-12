@@ -5,10 +5,6 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\EmailLog;
 
-/**
- * Shows a logged email in the browser exactly as it is (or would be) sent —
- * rebuilt from current records. Administrators only. Nothing is sent.
- */
 class EmailPreviewController extends Controller
 {
     public function __invoke(EmailLog $log)

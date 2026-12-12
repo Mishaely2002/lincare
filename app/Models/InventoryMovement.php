@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** Append-only stock ledger. Rows are never updated or deleted. */
 class InventoryMovement extends Model
 {
     public const UPDATED_AT = null;

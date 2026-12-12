@@ -2,13 +2,6 @@
 
 namespace App\Services\Notifications;
 
-/**
- * Every business event the notification engine knows, who receives it and on
- * which channels by default. Administrators can switch each channel of each
- * event on or off (Admin → Notifications); older email switches still apply.
- *
- * Audiences: customer_care | market_boss | rider | previous_rider | customer
- */
 final class NotificationCatalog
 {
     public const AUDIENCES = [
@@ -19,13 +12,7 @@ final class NotificationCatalog
         'customer' => 'Customer',
     ];
 
-    /**
-     * type => [label, group, audiences, mail default, database default, legacy email switch (optional)]
-     *
-     * @var array<string, array{label:string, group:string, audiences:list<string>, mail:bool, database:bool, mail_toggle?:string}>
-     */
     public const EVENTS = [
-        // ── Customer Care: customer activity ─────────────────────
         'customer.registered' => ['label' => 'New customer registration', 'group' => 'Customer Care', 'audiences' => ['customer_care'], 'mail' => true, 'database' => true],
         'cart.activity' => ['label' => 'Cart activity (first item a customer adds each day)', 'group' => 'Customer Care', 'audiences' => ['customer_care'], 'mail' => false, 'database' => true],
         'checkout.started' => ['label' => 'Customer started checkout', 'group' => 'Customer Care', 'audiences' => ['customer_care'], 'mail' => true, 'database' => true],
@@ -43,22 +30,18 @@ final class NotificationCatalog
         'location.gps_shared' => ['label' => 'Customer shared a GPS delivery location (verify it)', 'group' => 'Customer Care', 'audiences' => ['customer_care', 'rider'], 'mail' => true, 'database' => true],
         'location.live_started' => ['label' => 'Customer started sharing live location', 'group' => 'Riders', 'audiences' => ['rider', 'customer_care'], 'mail' => false, 'database' => true],
 
-        // ── Market Boss: business results ────────────────────────
         'order.delivered' => ['label' => 'Delivery completed', 'group' => 'Market Boss', 'audiences' => ['market_boss'], 'mail' => true, 'database' => true],
         'order.completed' => ['label' => 'Sale completed', 'group' => 'Market Boss', 'audiences' => ['market_boss'], 'mail' => true, 'database' => true],
 
-        // ── Riders ───────────────────────────────────────────────
         'rider.assigned' => ['label' => 'New delivery assigned → rider', 'group' => 'Riders', 'audiences' => ['rider'], 'mail' => true, 'database' => true, 'mail_toggle' => 'notify_rider_assigned'],
         'rider.unassigned' => ['label' => 'Delivery reassigned → previous rider', 'group' => 'Riders', 'audiences' => ['previous_rider'], 'mail' => true, 'database' => true, 'mail_toggle' => 'notify_rider_reassigned'],
 
-        // ── Customers ────────────────────────────────────────────
         'customer.order_update' => ['label' => 'Order, payment and delivery updates → customer', 'group' => 'Customers', 'audiences' => ['customer'], 'mail' => true, 'database' => true],
         'location.gps_verified' => ['label' => 'GPS location verified → customer & rider', 'group' => 'Customers', 'audiences' => ['customer', 'rider'], 'mail' => false, 'database' => true],
         'location.gps_rejected' => ['label' => 'GPS location rejected — please share again → customer', 'group' => 'Customers', 'audiences' => ['customer'], 'mail' => true, 'database' => true],
         'location.request' => ['label' => 'Request for delivery location details → customer', 'group' => 'Customers', 'audiences' => ['customer'], 'mail' => true, 'database' => true],
     ];
 
-    /** Customer order-update sub-events → existing per-group email switch. */
     public const CUSTOMER_MAIL_TOGGLES = [
         'payment_verified' => 'notify_customer_payments',
         'payment_failed' => 'notify_customer_payments',
@@ -66,7 +49,6 @@ final class NotificationCatalog
         'delivered' => 'notify_delivery_completed',
     ];
 
-    /** Rider problem reports (delivery.issue → data.reason). */
     public const ISSUES = [
         'unreachable' => 'Customer cannot be reached',
         'location_unclear' => 'Location is unclear',
@@ -79,7 +61,6 @@ final class NotificationCatalog
         return isset(self::EVENTS[$type]);
     }
 
-    /** @return array{label:string, group:string, audiences:list<string>, mail:bool, database:bool, mail_toggle?:string} */
     public static function get(string $type): array
     {
         return self::EVENTS[$type];
@@ -90,13 +71,11 @@ final class NotificationCatalog
         return self::EVENTS[$type]['label'] ?? $type;
     }
 
-    /** Setting key of an event's channel switch, e.g. ntf_order_placed_mail. */
     public static function settingKey(string $type, string $channel): string
     {
         return 'ntf_'.str_replace('.', '_', $type).'_'.$channel;
     }
 
-    /** @return list<string> every channel switch key (for the settings page). */
     public static function settingKeys(): array
     {
         $keys = [];

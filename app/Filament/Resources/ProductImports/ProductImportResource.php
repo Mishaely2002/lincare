@@ -82,7 +82,7 @@ class ProductImportResource extends Resource
 
     public static function canCreate(): bool
     {
-        return false; // uploads go through the "New import" action
+        return false;
     }
 
     public static function getPages(): array

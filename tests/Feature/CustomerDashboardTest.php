@@ -21,7 +21,7 @@ class CustomerDashboardTest extends TestCase
     public function test_cart_page_has_checkout_button_and_free_delivery_progress(): void
     {
         $product = Product::factory()->published()->withStock(10)->create(['price' => 20000]);
-        $this->post(route('cart.add'), ['product_id' => $product->id, 'quantity' => 2]);   // 40,000
+        $this->post(route('cart.add'), ['product_id' => $product->id, 'quantity' => 2]);
 
         $this->get(route('cart.show'))->assertOk()
             ->assertSee('Sign in to checkout')->assertSee(route('cart.continue'))
@@ -34,7 +34,7 @@ class CustomerDashboardTest extends TestCase
         $product = Product::factory()->published()->withStock(10)->create(['name' => 'Azam Maize Flour 5kg', 'price' => 35000]);
         $user = $this->userWithRole(Access::CUSTOMER, ['password' => 'secret123']);
 
-        $this->post(route('cart.add'), ['product_id' => $product->id, 'quantity' => 2]);   // 70,000
+        $this->post(route('cart.add'), ['product_id' => $product->id, 'quantity' => 2]);
         $this->get(route('cart.continue'))->assertRedirect(route('login'));
         $this->get(route('login'))->assertSee('Your cart is saved.');
 
@@ -60,7 +60,7 @@ class CustomerDashboardTest extends TestCase
         ])->assertRedirect(route('cart.continue'));
 
         $this->get(route('account.dashboard'))->assertOk()->assertSee('Habari, Neema!')
-            ->assertSee($product->name)->assertSee('TSh 65,000');   // more needed for free delivery
+            ->assertSee($product->name)->assertSee('TSh 65,000');
     }
 
     public function test_dashboard_shows_payment_needed_tracker_buy_again_and_wishlist_alerts(): void
@@ -84,7 +84,7 @@ class CustomerDashboardTest extends TestCase
             ->assertSee('Track your order')->assertSee('A rider is on the way')
             ->assertSee('Buy again')->assertSee('Pishori Rice 5kg')
             ->assertSee('Wishlist alerts')->assertSee('Price drop −16%', false)
-            ->assertSee('TSh 72,000')      // total spent counts verified payments only
+            ->assertSee('TSh 72,000')
             ->assertSee('Your cart is empty');
     }
 

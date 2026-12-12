@@ -6,7 +6,6 @@ use App\Jobs\SyncSearchSettings;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
-/** e.g. term "mchele" ↔ synonyms ["rice"]. Mapping is applied in both directions. */
 class SearchSynonym extends Model
 {
     protected $fillable = ['term', 'synonyms', 'is_active'];
@@ -29,11 +28,6 @@ class SearchSynonym extends Model
         static::deleted(fn () => SyncSearchSettings::dispatch());
     }
 
-    /**
-     * Bidirectional synonym map, keyed by lower-case term.
-     *
-     * @return array<string, list<string>>
-     */
     public static function map(): array
     {
         $map = [];

@@ -9,7 +9,6 @@ use App\Filament\Resources\Payments\PaymentResource;
 use App\Filament\Resources\Products\ProductResource;
 use Filament\Widgets\Widget;
 
-/** Shortcut buttons; each only appears if the user may use the target page. */
 class QuickActions extends Widget
 {
     protected static ?int $sort = -6;

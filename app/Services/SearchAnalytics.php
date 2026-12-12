@@ -5,14 +5,8 @@ namespace App\Services;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-/**
- * Aggregated, anonymous search analytics: what customers search for, which
- * searches find nothing, and which searches lead to a product view or an
- * add-to-cart. Counters only; no user ids, IPs or sessions are stored.
- */
 class SearchAnalytics
 {
-    /** Session key used to count a search → product click once per session. */
     private const CLICK_SESSION = 'search.clicked';
 
     public static function normalize(?string $query): ?string
@@ -47,7 +41,6 @@ class SearchAnalytics
         self::bumpDaily($term, 0, ['searches' => 1, 'zero_results' => $zero]);
     }
 
-    /** A customer opened a product from search results (counted once per term + product per session). */
     public static function recordClick(?string $query, int $productId): void
     {
         if (! $term = self::normalize($query)) {
@@ -68,7 +61,6 @@ class SearchAnalytics
         self::bumpDaily($term, $productId, ['clicks' => 1]);
     }
 
-    /** A product found through search was added to the cart. */
     public static function recordCartAdd(?string $query, int $productId): void
     {
         if (! $term = self::normalize($query)) {
@@ -80,11 +72,6 @@ class SearchAnalytics
         self::bumpDaily($term, $productId, ['cart_adds' => 1]);
     }
 
-    /**
-     * Most searched terms that currently find products (for "Popular searches").
-     *
-     * @return list<string>
-     */
     public static function popularTerms(int $limit = 6, int $days = 30): array
     {
         return DB::table('search_terms')
@@ -94,12 +81,6 @@ class SearchAnalytics
             ->limit($limit)->pluck('term')->all();
     }
 
-    /**
-     * Search-driven engagement per product over a period (clicks + 3 × cart adds).
-     *
-     * @param  list<int>  $productIds
-     * @return array<int, int>
-     */
     public static function engagement(array $productIds, int $days = 90): array
     {
         if (! $productIds) {
@@ -114,11 +95,6 @@ class SearchAnalytics
             ->pluck('score', 'product_id')->map(fn ($v) => (int) $v)->all();
     }
 
-    /**
-     * Headline numbers for a period.
-     *
-     * @return array{searches: int, zero: int, clicks: int, cart_adds: int, terms: int, ctr: float, cart_rate: float, zero_rate: float}
-     */
     public static function summary(int $days = 30): array
     {
         $row = DB::table('search_daily_stats')->where('product_id', 0)
@@ -140,11 +116,6 @@ class SearchAnalytics
         ];
     }
 
-    /**
-     * Daily series for charts.
-     *
-     * @return array{labels: list<string>, searches: list<int>, zero: list<int>, clicks: list<int>, cart_adds: list<int>}
-     */
     public static function daily(int $days = 30): array
     {
         $rows = DB::table('search_daily_stats')->where('product_id', 0)
@@ -167,11 +138,6 @@ class SearchAnalytics
         return $out;
     }
 
-    /**
-     * Products most often opened / added to cart from search.
-     *
-     * @return list<array{product_id: int, clicks: int, cart_adds: int}>
-     */
     public static function topProducts(int $limit = 10, int $days = 30): array
     {
         return DB::table('search_daily_stats')->where('product_id', '>', 0)
@@ -184,7 +150,6 @@ class SearchAnalytics
             ->all();
     }
 
-    /** Terms with the strongest growth: last 7 days vs the 7 days before. */
     public static function trending(int $limit = 8): array
     {
         $recent = now()->subDays(6)->toDateString();
@@ -213,7 +178,6 @@ class SearchAnalytics
         );
     }
 
-    /** @param array<string, int> $increments */
     private static function bumpDaily(string $term, int $productId, array $increments): void
     {
         $now = now();

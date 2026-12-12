@@ -1,4 +1,3 @@
-{{-- Free-delivery progress bar. $delivery = DeliveryPricing::progress($subtotal) --}}
 <div class="rounded-xl {{ $delivery['qualifies'] ? 'bg-[#E9F7EF]' : 'bg-brand-50' }} p-3.5" data-delivery-progress>
     <p class="flex items-start gap-2 text-sm font-semibold {{ $delivery['qualifies'] ? 'text-[#0F7A3D]' : 'text-deep' }}">
         <x-lc-icon name="truck" class="mt-0.5 size-4 shrink-0" />

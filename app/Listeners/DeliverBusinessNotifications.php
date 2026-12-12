@@ -7,10 +7,6 @@ use App\Models\NotificationEvent;
 use App\Services\Notifications\NotificationCenter;
 use Illuminate\Contracts\Queue\ShouldQueue;
 
-/**
- * Queued fan-out of one business event to email + dashboard notifications.
- * Retrying is safe: every channel is idempotent per (event, recipient).
- */
 class DeliverBusinessNotifications implements ShouldQueue
 {
     public int $tries = 3;

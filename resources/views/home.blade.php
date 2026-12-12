@@ -13,7 +13,6 @@
         ['LinCare Real Estate', 'Find your dream property for home or investment.', '04_real_estate.png', 'home', 'View Properties', route('services.coming-soon', 'real-estate')],
     ];
 
-    // TODO: replace with real customer reviews (sample text from the design mock-up).
     $reviews = [
         ['LinCare makes my life easier. I can wash my car, book a barber and even shop—all in one platform. Excellent service!', 'John Mumba', 'Happy Customer', 5],
     ];
@@ -26,7 +25,6 @@
 @section('content')
 <div class="lc-home">
 
-{{-- ── Hero ─────────────────────────────────────────────── --}}
 <section class="lc-hero">
     <div class="container-site lc-hero__grid">
         <div>
@@ -61,7 +59,6 @@
     </div>
 </section>
 
-{{-- ── Services ─────────────────────────────────────────── --}}
 <section id="services" class="lc-section" style="scroll-margin-top:6rem">
     <div class="container-site">
         <div class="lc-center">
@@ -87,7 +84,6 @@
     </div>
 </section>
 
-{{-- ── About ────────────────────────────────────────────── --}}
 <section id="about" class="lc-about" style="scroll-margin-top:6rem">
     <div class="container-site lc-about__grid">
         <div class="lc-about__text">
@@ -118,7 +114,6 @@
     </div>
 </section>
 
-{{-- ── Testimonials ─────────────────────────────────────── --}}
 <section class="lc-reviews" aria-labelledby="reviews-title">
     <div class="container-site">
         <div class="lc-center">
@@ -166,7 +161,6 @@
     </div>
 </section>
 
-{{-- ── CTA ──────────────────────────────────────────────── --}}
 <section>
     <div class="container-site">
         <div class="lc-cta">
@@ -181,7 +175,6 @@
         </div>
     </div>
 
-    {{-- Contact strip --}}
     <div class="lc-strip">
         <svg class="lc-strip__wave" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true">
             <path d="M0 6c300 40 700 44 1000 28S1300 8 1440 0v60H0z" fill="#E80909"/>

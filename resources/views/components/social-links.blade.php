@@ -1,4 +1,3 @@
-{{-- Brand social icons. Only profiles configured in .env (BRAND_*_URL) or the support WhatsApp number are shown. --}}
 @props(['size' => 'size-11', 'ring' => false])
 @php
     $links = collect(config('brand.social', []))->filter()->all();

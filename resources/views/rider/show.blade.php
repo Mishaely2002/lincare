@@ -33,7 +33,6 @@
         </div>
     </div>
 
-    {{-- Customer + call --}}
     <div class="mt-6 card p-5">
         <h2 class="text-lg font-semibold">Customer</h2>
         <p class="mt-2 text-xl font-semibold text-deep">{{ $order->customer_name }}</p>
@@ -50,7 +49,6 @@
         <p class="mt-3 text-sm font-semibold text-[#0F7A3D]">Paid online — do not collect any money.</p>
     </div>
 
-    {{-- Delivery location --}}
     <div class="mt-6 card p-5">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-lg font-semibold">Delivery location</h2>
@@ -66,7 +64,6 @@
             @if ($loc?->contact_notes)<dt>Customer Care notes</dt><dd>{{ $loc->contact_notes }}</dd>@endif
         </dl>
 
-        {{-- Customer GPS pin + live position (this rider only, while the delivery is active) --}}
         @if ($active)
             <div class="mt-5 border-t border-line pt-4" data-live-map
                  data-feed="{{ route('rider.location', $order) }}" data-channel="orders.{{ $order->id }}.location">
@@ -94,7 +91,6 @@
         </ul>
     </div>
 
-    {{-- Contact outcome --}}
     @if ($active)
         <div class="mt-6 card p-5">
             <h2 class="text-lg font-semibold">After calling the customer</h2>
@@ -128,7 +124,6 @@
         </div>
     @endif
 
-    {{-- Delivery steps --}}
     @if ($order->status === 'ready_for_dispatch' && $order->rider_status === 'failed')
         <div class="mt-6 card p-5">
             <h2 class="text-lg font-semibold">Delivery failed</h2>

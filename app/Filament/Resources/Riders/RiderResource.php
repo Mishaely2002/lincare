@@ -18,7 +18,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\Rules\Password;
 use UnitEnum;
 
-/** Riders sign in on the storefront and land on /rider (their own deliveries only). */
 class RiderResource extends Resource
 {
     protected static ?string $model = Rider::class;

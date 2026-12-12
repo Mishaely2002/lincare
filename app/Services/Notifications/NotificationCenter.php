@@ -17,29 +17,12 @@ use Illuminate\Support\Facades\Log;
 use Ramsey\Uuid\Uuid;
 use Throwable;
 
-/**
- * The centralised LinCare notification engine.
- *
- * 1. record(): a business event is stored ONCE (unique event_key) and a
- *    BusinessEventRecorded event is fired after the database transaction commits.
- * 2. The queued listener calls deliver(): recipients are resolved per audience
- *    and each one receives the event on two independent channels —
- *    - email: via EmailDispatcher (validated, logged in email_logs, retryable)
- *    - dashboard: a Laravel database notification (bell, unread count, history)
- *    A failure in one channel never blocks the other.
- * Retries are safe: emails are de-duplicated by dedupe_key and dashboard
- * notifications use a deterministic id, so nothing is sent twice.
- */
 class NotificationCenter
 {
     private const UUID_NAMESPACE = '6f1b2c4e-8a51-4c1e-9d0a-5b1e4c2a7f30';
 
     public function __construct(private EmailDispatcher $mailer, private MessageBuilder $messages) {}
 
-    /**
-     * Record a business event. Returns null when the event already exists
-     * (idempotency) or the type is unknown. Never throws.
-     */
     public function record(string $type, string $key, ?Order $order = null, ?User $subject = null, array $data = [], ?User $actor = null): ?NotificationEvent
     {
         if (! NotificationCatalog::has($type)) {
@@ -59,7 +42,7 @@ class NotificationCenter
             ]);
         } catch (QueryException $e) {
             if ($this->isDuplicate($e)) {
-                return null;                                   // this business event was already recorded
+                return null;
             }
             Log::error('Notification event could not be recorded', ['type' => $type, 'error' => $e->getMessage()]);
             report($e);
@@ -72,7 +55,7 @@ class NotificationCenter
         }
 
         try {
-            event(new BusinessEventRecorded($event->id));       // dispatched after commit, delivered by a queued listener
+            event(new BusinessEventRecorded($event->id));
         } catch (Throwable $e) {
             Log::warning('Notification event could not be dispatched', ['event' => $event->id, 'error' => $e->getMessage()]);
             report($e);
@@ -81,7 +64,6 @@ class NotificationCenter
         return $event;
     }
 
-    /** Fan an event out to every recipient on every enabled channel. Safe to call again. */
     public function deliver(NotificationEvent $event): void
     {
         if (! NotificationCatalog::has($event->type)) {
@@ -102,7 +84,6 @@ class NotificationCenter
         $event->forceFill(['delivered_at' => now()])->save();
     }
 
-    /** Is a channel switched on for this event (and, for email, any older switch)? */
     public function enabled(NotificationEvent $event, string $audience, string $channel): bool
     {
         $def = NotificationCatalog::get($event->type);
@@ -113,10 +94,9 @@ class NotificationCenter
             return $on;
         }
 
-        // Existing per-email switches keep working (Admin → Email notifications).
         $legacy = $def['mail_toggle'] ?? null;
         if ($event->type === 'payment.received' && $audience !== 'customer_care') {
-            $legacy = null;                                    // that switch is about Customer Care
+            $legacy = null;
         }
         if ($event->type === 'rider.assigned' && $event->value('reassigned')) {
             $legacy = 'notify_rider_reassigned';
@@ -128,9 +108,6 @@ class NotificationCenter
         return $legacy ? EmailDispatcher::enabled($legacy) : true;
     }
 
-    /**
-     * @return list<array{user: ?User, email: ?string}>
-     */
     public function recipients(string $audience, NotificationEvent $event): array
     {
         $order = $event->order;
@@ -145,26 +122,21 @@ class NotificationCenter
         };
     }
 
-    /** Customer Care e-mail addresses right now (shown on the settings page). @return list<string> */
     public function careEmails(): array
     {
         return array_values(array_filter(array_column(
             $this->staff(Access::CUSTOMER_CARE, EmailDispatcher::enabled('notify_include_care_accounts'), Setting::get('staff_alert_email'), true), 'email')));
     }
 
-    /** @return list<string> */
     public function marketBossEmails(): array
     {
         return array_values(array_filter(array_column($this->staff(Access::MARKET_BOSS, true, Setting::get('market_boss_email')), 'email')));
     }
 
-    // ── Channels ─────────────────────────────────────────────────
-
     private function toDatabase(NotificationEvent $event, string $audience, User $user): void
     {
         try {
             $notification = new LinCareDatabaseNotification($this->messages->database($event, $audience, $user));
-            // Deterministic id: a retried delivery hits the primary key instead of duplicating.
             $notification->id = Uuid::uuid5(self::UUID_NAMESPACE, $event->id.'|'.$audience.'|'.$user->id)->toString();
             $user->notifyNow($notification, ['database']);
         } catch (QueryException $e) {
@@ -196,9 +168,6 @@ class NotificationCenter
         }
     }
 
-    // ── Recipients ───────────────────────────────────────────────
-
-    /** @return list<array{user: ?User, email: ?string}> */
     private function staff(string $role, bool $includeAccounts, ?string $extraEmails, bool $fallbackToSupport = false): array
     {
         $users = collect();
@@ -206,7 +175,7 @@ class NotificationCenter
             try {
                 $users = User::role($role)->where('is_active', true)->get();
             } catch (Throwable) {
-                $users = collect();                            // role not seeded yet
+                $users = collect();
             }
         }
 
@@ -217,11 +186,10 @@ class NotificationCenter
 
         $extra = EmailDispatcher::parseList($extraEmails);
         if ($out === [] && $extra === [] && $fallbackToSupport) {
-            $extra = EmailDispatcher::parseList(Contact::email());   // nobody configured: support inbox (previous behaviour)
+            $extra = EmailDispatcher::parseList(Contact::email());
         }
         foreach ($extra as $email) {
             if (! isset($out[$email])) {
-                // An extra address that belongs to an active staff account also gets the dashboard notification.
                 $account = User::where('email', $email)->where('is_active', true)->first();
                 $out[$email] = ['user' => $account?->isStaff() ? $account : null, 'email' => $email];
             }
@@ -230,7 +198,6 @@ class NotificationCenter
         return array_values($out);
     }
 
-    /** @return list<array{user: ?User, email: ?string}> */
     private function rider(?Rider $rider): array
     {
         $user = $rider?->user;
@@ -241,7 +208,6 @@ class NotificationCenter
         return [['user' => $user, 'email' => EmailDispatcher::cleanAddress($user->email)]];
     }
 
-    /** @return list<array{user: ?User, email: ?string}> */
     private function customer(NotificationEvent $event): array
     {
         $order = $event->order;

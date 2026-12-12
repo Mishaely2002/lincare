@@ -9,7 +9,6 @@ use Illuminate\Support\Facades\Request;
 
 class AuditLogger
 {
-    /** Attributes never written to the audit trail. */
     private const REDACT = ['password', 'remember_token', 'updated_at', 'created_at'];
 
     public static function log(string $action, ?Model $subject = null, ?array $old = null, ?array $new = null): AuditLog
@@ -25,7 +24,6 @@ class AuditLogger
         ]);
     }
 
-    /** Log the dirty attributes of a model that is being / has been updated. */
     public static function logChanges(string $action, Model $model): ?AuditLog
     {
         $changes = $model->getChanges();

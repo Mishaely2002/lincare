@@ -2,11 +2,6 @@
 
 namespace App\Support;
 
-/**
- * Single source of truth for roles and permissions.
- * Seeded by Database\Seeders\RolesAndPermissionsSeeder (idempotent).
- * Every check is enforced on the server (policies, middleware, action guards).
- */
 final class Access
 {
     public const SUPER_ADMIN = 'super_admin';
@@ -17,7 +12,6 @@ final class Access
     public const RIDER = 'rider';
     public const CUSTOMER = 'customer';
 
-    /** Roles allowed into the /admin panel. Riders use /rider instead. */
     public const STAFF_PANEL_ROLES = [
         self::SUPER_ADMIN,
         self::PRODUCT_MANAGER,
@@ -55,7 +49,6 @@ final class Access
         'reports.view' => 'Market Boss: completed sales, revenue, payment and delivery reports',
     ];
 
-    /** @return array<string, list<string>> */
     public static function rolePermissions(): array
     {
         return [
@@ -72,11 +65,10 @@ final class Access
             self::CUSTOMER_CARE => [
                 'orders.view', 'orders.care', 'payments.view', 'inquiries.manage', 'customers.view', 'products.view',
             ],
-            // Market Boss: business results — sales, payments, deliveries, daily reports.
             self::MARKET_BOSS => [
                 'reports.view', 'orders.view', 'payments.view',
             ],
-            self::RIDER => [],      // rider rights are "own assigned orders only", enforced in RiderController
+            self::RIDER => [],
             self::CUSTOMER => [],
         ];
     }

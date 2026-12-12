@@ -8,7 +8,6 @@ use App\Support\Money;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
-/** Market Boss: completed sales, revenue (verified payments only), deliveries and financial alerts. */
 class MarketBossOverview extends StatsOverviewWidget
 {
     protected static ?int $sort = -7;

@@ -29,6 +29,5 @@ return new class extends Migration
 
     public function down(): void
     {
-        // Legacy roles are intentionally not recreated.
     }
 };

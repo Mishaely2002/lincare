@@ -28,10 +28,6 @@ use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-/**
- * Centralised notification engine (email + dashboard), click-to-call and
- * customer → Customer Care → rider delivery location coordination.
- */
 class NotificationEngineTest extends TestCase
 {
     private OrderWorkflow $workflow;
@@ -76,7 +72,6 @@ class NotificationEngineTest extends TestCase
         return Rider::create(['user_id' => $user->id, 'phone' => '0755000111']);
     }
 
-    /** Paid, confirmed, location confirmed and assigned to $rider. */
     private function assignedOrder(Rider $rider): Order
     {
         $order = $this->paidOrder();
@@ -92,15 +87,12 @@ class NotificationEngineTest extends TestCase
         return $user->notifications()->where('type', 'lincare.'.$type)->get();
     }
 
-    // 1 ─ Customer Care receives customer activity notifications ─────────
-
     public function test_customer_care_receives_customer_activity_notifications(): void
     {
         $this->post(route('register'), [
             'name' => 'Baraka Mushi', 'email' => 'baraka@example.test', 'phone' => '0754 111 222',
             'password' => 'Secret-pass-123', 'password_confirmation' => 'Secret-pass-123',
         ])->assertRedirect();
-        // Customer Care hears about the new customer once the account is activated.
         $this->assertCount(0, $this->dbNotifications($this->care, 'customer.registered'));
         $this->get(\App\Models\User::where('email', 'baraka@example.test')->firstOrFail()->activationUrl());
         $this->post(route('login'), ['email' => 'baraka@example.test', 'password' => 'Secret-pass-123'])->assertRedirect();
@@ -110,25 +102,20 @@ class NotificationEngineTest extends TestCase
         $this->assertSame('tel:+255754111222', $registered->first()->data['lc']['phone_tel']);
         Mail::assertQueued(EventNotificationMail::class, fn ($m) => $m->event->type === 'customer.registered' && $m->hasTo('care@example.test'));
 
-        // Cart activity: dashboard only by default, once per customer per day.
         $product = Product::factory()->published()->withStock(10)->create(['price' => 2500]);
         $this->post(route('cart.add'), ['product_id' => $product->id, 'quantity' => 2]);
         $this->post(route('cart.add'), ['product_id' => $product->id, 'quantity' => 1]);
         $this->assertCount(1, $this->dbNotifications($this->care, 'cart.activity'));
         Mail::assertNotQueued(EventNotificationMail::class, fn ($m) => $m->event->type === 'cart.activity');
 
-        // New order → "confirm location" alert with eligibility details.
         $order = $this->paidOrder();
         app(NotificationCenter::class)->record('order.placed', 'order:'.$order->id, $order);
         $placed = $this->dbNotifications($this->care, 'order.placed')->first();
         $this->assertSame('New order — confirm the delivery location', $placed->data['title']);
         $this->assertStringContainsString('Kinondoni', $placed->data['body']);
 
-        // Successful payment reached Customer Care too.
         $this->assertCount(1, $this->dbNotifications($this->care, 'payment.received'));
     }
-
-    // 2 ─ Clickable telephone numbers in emails ──────────────────────────
 
     public function test_customer_telephone_numbers_are_clickable_in_emails(): void
     {
@@ -138,7 +125,7 @@ class NotificationEngineTest extends TestCase
         (new EventNotificationMail($event, 'customer_care'))
             ->assertSeeInHtml('href="tel:+255712345678"', false)
             ->assertSeeInHtml('CALL CUSTOMER TO CONFIRM LOCATION')
-            ->assertSeeInHtml('0712345678')                 // the customer's number as registered
+            ->assertSeeInHtml('0712345678')
             ->assertSeeInHtml('Wazo Road')
             ->assertSeeInHtml('Delivery fee');
 
@@ -148,8 +135,6 @@ class NotificationEngineTest extends TestCase
 
         $this->assertSame('0712345678', $order->fresh()->customer_phone, 'Original number is preserved');
     }
-
-    // 3 ─ Clickable telephone numbers in internal notifications ──────────
 
     public function test_customer_telephone_numbers_are_clickable_in_internal_notifications(): void
     {
@@ -161,13 +146,10 @@ class NotificationEngineTest extends TestCase
         $this->assertContains('tel:+255712345678', $urls);
         $this->assertTrue($urls->contains(fn ($u) => str_contains((string) $u, '/admin/orders/')));
 
-        // The admin bell renders the stored notification with a working tel: link.
         $html = \Filament\Notifications\Notification::fromDatabase($notification)->toHtml();
         $this->assertStringContainsString('href="tel:+255712345678"', $html);
         $this->assertStringContainsString('Call 0712345678', $html);
     }
-
-    // 4 ─ Tanzanian number normalisation ─────────────────────────────────
 
     public function test_tanzanian_telephone_numbers_are_normalised(): void
     {
@@ -191,8 +173,6 @@ class NotificationEngineTest extends TestCase
         }
         $this->assertSame('0712 345 678', Phone::display('+255712345678'));
     }
-
-    // 5 ─ Customer Care records the location confirmation ────────────────
 
     public function test_customer_care_records_location_confirmation_before_dispatch(): void
     {
@@ -237,13 +217,10 @@ class NotificationEngineTest extends TestCase
         $this->assertSame($rider->id, $order->fresh()->rider_id);
         $this->assertSame('assigned', $order->fresh()->rider_status);
 
-        // Unreachable / invalid alternative numbers are recorded or rejected properly.
         $other = $this->paidOrder();
         $this->expectException(DomainException::class);
         app(\App\Services\DeliveryCoordinator::class)->recordConfirmation($other, ['status' => 'unreachable', 'alternative_contact_number' => 'not-a-number'], $this->care);
     }
-
-    // 6 ─ Location clarification request to the customer ─────────────────
 
     public function test_customers_receive_location_clarification_requests(): void
     {
@@ -259,7 +236,7 @@ class NotificationEngineTest extends TestCase
                 return false;
             }
             $m->assertSeeInHtml($order->order_number)
-                ->assertSeeInHtml('href="tel:+255717998873"', false)   // configured Customer Care number, clickable
+                ->assertSeeInHtml('href="tel:+255717998873"', false)
                 ->assertSeeInHtml('A nearby landmark')
                 ->assertSeeInHtml('Which floor is your office on?')
                 ->assertDontSeeInHtml('0755000111');
@@ -273,8 +250,6 @@ class NotificationEngineTest extends TestCase
         $this->actingAs($customer)->get(route('notifications.index'))->assertOk()
             ->assertSee('Help us find you for delivery')->assertSee('tel:+255717998873', false);
     }
-
-    // 7 + 11 ─ Rider gets clickable phone + confirmed location ───────────
 
     public function test_riders_receive_clickable_customer_phone_and_confirmed_location(): void
     {
@@ -290,18 +265,17 @@ class NotificationEngineTest extends TestCase
                 ->assertSeeInHtml('CALL CUSTOMER')
                 ->assertSeeInHtml('Asha Juma')
                 ->assertSeeInHtml('Kinondoni')->assertSeeInHtml('Wazo')
-                ->assertSeeInHtml('Opposite the blue mosque')          // confirmed landmark
-                ->assertSeeInHtml('Second gate on the left')            // confirmed directions
-                ->assertSeeInHtml('Call at the gate')                   // customer instructions
+                ->assertSeeInHtml('Opposite the blue mosque')
+                ->assertSeeInHtml('Second gate on the left')
+                ->assertSeeInHtml('Call at the gate')
                 ->assertSeeInHtml('Sundrop Oil 1L')->assertSeeInHtml('× 2')
-                ->assertSeeInHtml('DA-')                                // assignment reference
+                ->assertSeeInHtml('DA-')
                 ->assertSeeInHtml(route('rider.show', $m->order))
                 ->assertDontSeeInHtml('M-PESA');
 
             return true;
         });
 
-        // Dashboard notification stores no customer details; the page shows them live.
         $notification = $this->dbNotifications($rider->user, 'rider.assigned')->first();
         $this->assertNull($notification->data['lc']['phone_tel']);
         $this->assertStringNotContainsString('0712345678', json_encode($notification->data));
@@ -311,8 +285,6 @@ class NotificationEngineTest extends TestCase
             ->assertSee('tel:+255712345678', false)->assertSee('CALL CUSTOMER')
             ->assertSee('Opposite the blue mosque')->assertSee('Second gate on the left');
     }
-
-    // 8 ─ Riders only access their own deliveries ────────────────────────
 
     public function test_riders_only_access_assigned_deliveries_and_lose_access_on_reassignment(): void
     {
@@ -334,8 +306,6 @@ class NotificationEngineTest extends TestCase
         $this->assertCount(1, $this->dbNotifications($first->user, 'rider.unassigned'));
     }
 
-    // 9 ─ Riders record contact outcomes ─────────────────────────────────
-
     public function test_riders_record_customer_contact_outcomes(): void
     {
         $rider = $this->rider();
@@ -351,12 +321,9 @@ class NotificationEngineTest extends TestCase
         $this->assertSame(2, DeliveryCommunication::where('order_id', $order->id)->where('communication_type', 'rider_report')->where('rider_id', $rider->id)->count());
         $this->assertDatabaseHas('audit_logs', ['action' => 'delivery.rider_contact', 'auditable_id' => $order->id]);
 
-        // The rider can never change payment or delivery fee.
         $this->assertSame('paid', $order->fresh()->payment_status);
         $this->assertSame(3000, $order->fresh()->delivery_fee);
     }
-
-    // 10 ─ Customer Care alerted when the rider cannot reach the customer ─
 
     public function test_customer_care_is_alerted_when_rider_cannot_reach_customer(): void
     {
@@ -364,7 +331,7 @@ class NotificationEngineTest extends TestCase
         $order = $this->assignedOrder($rider);
         $this->actingAs($rider->user);
 
-        $this->post(route('rider.contact', $order), ['outcome' => 'unreachable'])->assertSessionHas('error');   // notes required
+        $this->post(route('rider.contact', $order), ['outcome' => 'unreachable'])->assertSessionHas('error');
         $this->post(route('rider.contact', $order), ['outcome' => 'unreachable', 'notes' => 'Phone switched off, tried 3 times'])->assertRedirect();
 
         $this->assertSame('contact_pending', $order->fresh()->rider_status);
@@ -377,13 +344,11 @@ class NotificationEngineTest extends TestCase
                 return false;
             }
             $m->assertSeeInHtml('Phone switched off, tried 3 times')->assertSeeInHtml('href="tel:+255712345678"', false)
-                ->assertSeeInHtml('href="tel:+255755000111"', false);   // rider's number too
+                ->assertSeeInHtml('href="tel:+255755000111"', false);
 
             return true;
         });
     }
-
-    // 12 ─ Channels are independent ──────────────────────────────────────
 
     public function test_email_and_dashboard_channels_work_independently(): void
     {
@@ -400,12 +365,9 @@ class NotificationEngineTest extends TestCase
         $this->assertCount(1, $this->dbNotifications($this->care, 'order.placed'));
         Mail::assertQueued(EventNotificationMail::class, fn ($m) => $m->event->type === 'order.placed' && $m->hasTo('care@example.test'));
 
-        // Logged-out recipients still get email; the dashboard record waits for their next sign-in.
         $this->assertGuest();
         $this->assertTrue($this->care->unreadNotifications()->exists());
     }
-
-    // 13 ─ Retries never duplicate business events ───────────────────────
 
     public function test_retries_do_not_duplicate_events_or_notifications(): void
     {
@@ -416,7 +378,6 @@ class NotificationEngineTest extends TestCase
         $this->assertNotNull($event);
         $this->assertNull($center->record('order.placed', 'order:'.$order->id, $order), 'Same business event is ignored');
 
-        // Queue retry of the fan-out (e.g. the worker crashed after sending).
         $center->deliver($event->fresh());
         (new \App\Listeners\DeliverBusinessNotifications($center))->handle(new \App\Events\BusinessEventRecorded($event->id));
 
@@ -425,19 +386,15 @@ class NotificationEngineTest extends TestCase
         Mail::assertQueued(EventNotificationMail::class, fn ($m) => $m->event->type === 'order.placed' && $m->hasTo('care@example.test'));
         $this->assertSame(1, \App\Models\EmailLog::where('notification_event_id', $event->id)->count());
 
-        // Payment webhook delivered twice → one payment alert.
         app(\App\Services\OrderNotifier::class)->staff($order, 'paid_order_needs_confirmation');
         $this->assertCount(1, $this->dbNotifications($this->care, 'payment.received'));
     }
-
-    // 14 ─ Permissions and privacy ───────────────────────────────────────
 
     public function test_permissions_and_privacy(): void
     {
         $boss = $this->userWithRole(Access::MARKET_BOSS, ['email' => 'boss@example.test']);
         $order = $this->paidOrder();
 
-        // Market Boss: payment confirmation without customer contact details.
         $bossNote = $this->dbNotifications($boss, 'payment.received')->first();
         $this->assertSame('Payment confirmed', $bossNote->data['title']);
         $this->assertStringNotContainsString('0712345678', json_encode($bossNote->data));
@@ -445,7 +402,6 @@ class NotificationEngineTest extends TestCase
             if ($m->event->type !== 'payment.received' || ! $m->hasTo('boss@example.test')) {
                 return false;
             }
-            // No customer contact details or address (the footer shows the store's own branches).
             $m->assertDontSeeInHtml('0712345678')->assertDontSeeInHtml('House 7')->assertDontSeeInHtml('Near Wazo market')->assertSeeInHtml('REF');
 
             return true;
@@ -456,29 +412,24 @@ class NotificationEngineTest extends TestCase
         Livewire::test(ViewOrder::class, ['record' => $order->getRouteKey()])
             ->assertActionHidden('callCustomer')->assertActionHidden('recordLocation');
 
-        // Product managers have no customer-contact tools.
         $this->actingAs($this->userWithRole(Access::PRODUCT_MANAGER));
         $this->get(LocationConfirmations::getUrl())->assertForbidden();
 
-        // Customers only see their own notifications.
         $customer = $order->user;
         $careNotification = $this->care->notifications()->first();
         $this->actingAs($customer)->post(route('notifications.open', $careNotification->id))->assertNotFound();
         $this->get(route('notifications.index'))->assertOk()->assertDontSee('New Payment Received')->assertDontSee('confirm the delivery location');
 
-        // Riders cannot reach rider pages for unassigned orders; guests are sent to sign in.
         $rider = $this->rider();
         $this->actingAs($rider->user)->get(route('rider.show', $order))->assertNotFound();
         auth()->logout();
         $this->get(route('notifications.index'))->assertRedirect(route('login'));
 
-        // Notification links never redirect off-site.
         $this->actingAs($this->care);
         $note = $this->care->notifications()->first();
         $note->forceFill(['data' => array_replace_recursive($note->data, ['lc' => ['url' => 'https://evil.example/phish']])])->save();
         $this->post(route('notifications.open', $note->id))->assertRedirect(route('notifications.index'));
 
-        // Location confirmation can be switched off by an administrator.
         Setting::put(['require_location_confirmation' => false]);
         $this->workflow->transition($order->refresh(), 'confirmed', $this->care);
         $this->workflow->assignRider($order->refresh(), $rider);

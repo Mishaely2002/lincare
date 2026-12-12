@@ -5,10 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/**
- * A refund owed to a customer. ClickPesa has no documented refund API, so the
- * money is returned manually and staff record the proof reference here.
- */
 class Refund extends Model
 {
     public const STATUSES = ['pending' => 'Pending', 'completed' => 'Completed', 'rejected' => 'Rejected'];

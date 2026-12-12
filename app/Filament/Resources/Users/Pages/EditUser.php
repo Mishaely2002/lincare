@@ -15,7 +15,7 @@ class EditUser extends EditRecord
     protected function mutateFormDataBeforeSave(array $data): array
     {
         if ($this->record->is(auth()->user())) {
-            unset($data['is_active']); // cannot deactivate yourself
+            unset($data['is_active']);
         }
 
         return $data;

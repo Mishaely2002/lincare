@@ -10,7 +10,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Scout\Searchable;
 
@@ -71,8 +70,6 @@ class Product extends Model
         return $slug;
     }
 
-    // ── Relations ─────────────────────────────────────────────
-
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
@@ -113,14 +110,6 @@ class Product extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
-    public function updater(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'updated_by');
-    }
-
-    // ── Scopes ────────────────────────────────────────────────
-
-    /** Products a customer may see: published, not archived/deleted, in an active category. */
     public function scopeVisible(Builder $query): Builder
     {
         return $query->where('status', self::STATUS_PUBLISHED)
@@ -133,8 +122,6 @@ class Product extends Model
     {
         return $query->whereHas('inventory', fn (Builder $i) => $i->whereRaw('quantity_on_hand > quantity_reserved'));
     }
-
-    // ── Helpers ───────────────────────────────────────────────
 
     public function isPublished(): bool
     {
@@ -158,7 +145,6 @@ class Product extends Model
         return $this->availableQuantity() > 0;
     }
 
-    /** Largest quantity a customer may put in the cart. */
     public function purchasableLimit(): int
     {
         $available = $this->availableQuantity();
@@ -183,8 +169,6 @@ class Product extends Model
         return $this->pack_size ?: ('per '.($this->unit?->name ?? 'item'));
     }
 
-    // ── Search (Meilisearch is a derived index; MySQL stays authoritative) ──
-
     public function shouldBeSearchable(): bool
     {
         $this->loadMissing('category.parent');
@@ -197,14 +181,12 @@ class Product extends Model
         return static::withSearchRelations($query);
     }
 
-    /** Eager loads and aggregates needed to build search documents without extra queries. */
     public static function withSearchRelations(Builder $query): Builder
     {
         return $query->with(['category.parent', 'unit', 'inventory', 'images'])
             ->withSum(['orderItems as paid_units_sold' => fn (Builder $q) => $q->whereHas('order', fn (Builder $o) => $o->where('payment_status', 'paid'))], 'quantity');
     }
 
-    /** Units sold in paid orders (all time). */
     public function unitsSold(): int
     {
         if (array_key_exists('paid_units_sold', $this->attributes)) {
@@ -255,9 +237,7 @@ class Product extends Model
             'on_sale' => $this->isOnSale(),
             'discount_percent' => $this->discountPercent(),
             'sales_count' => $sold,
-            // Sales weigh most; search clicks / add-to-carts (last 90 days) break ties.
             'popularity' => $sold * 5 + $engagement,
-            // Numeric copies used by Meilisearch custom ranking (in-stock first, then featured).
             'stock_rank' => $this->inStock() ? 1 : 0,
             'featured_rank' => $this->is_featured ? 1 : 0,
             'created_at' => $this->created_at?->timestamp,

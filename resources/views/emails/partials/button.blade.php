@@ -1,4 +1,3 @@
-{{-- Bulletproof button for email clients (LinCare blue by default). --}}
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:{{ $margin ?? '24px auto' }};">
     <tr>
         <td align="center" bgcolor="{{ $color ?? '#0B2FC9' }}" style="border-radius:12px;">

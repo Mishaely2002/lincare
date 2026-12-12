@@ -1,11 +1,5 @@
 <?php
 
-/*
- * Services that are announced on the site but not running yet. Each one gets
- * its own "Under Development" page at /services/{key}. When a service goes
- * live, remove its entry here and point its links (home page cards and the
- * header Services menu) at the real feature.
- */
 return [
     'car-wash' => [
         'title' => 'Car Wash Booking',

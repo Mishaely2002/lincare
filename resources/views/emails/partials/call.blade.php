@@ -1,7 +1,3 @@
-{{--
-    Click-to-call button. $tel is a tel:+255… link built from the customer's
-    real number (App\Support\Phone); nothing is shown when there is no valid number.
---}}
 @if (! empty($tel))
     @php $phoneIcon = isset($message) ? $message->embed(public_path('images/email/call.png')) : asset('images/email/call.png'); @endphp
     <table role="presentation" cellpadding="0" cellspacing="0" style="margin:{{ $margin ?? '22px auto 6px' }};">

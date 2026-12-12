@@ -16,11 +16,6 @@ use App\Support\Access;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-/**
- * Search features added on top of the base search (tests run on the MySQL
- * fallback path with the Scout "collection" driver; the Meilisearch path is
- * exercised against a running engine — see README).
- */
 class SearchEngineTest extends TestCase
 {
     private function sell(Product $product, int $qty, string $paymentStatus = 'paid'): void
@@ -45,7 +40,7 @@ class SearchEngineTest extends TestCase
     {
         $p = Product::factory()->published()->withStock(5)->create(['price' => 8000, 'compare_at_price' => 10000, 'pack_size' => '5 kg']);
         $this->sell($p, 3);
-        $this->sell($p, 7, 'pending');   // unpaid orders do not count
+        $this->sell($p, 7, 'pending');
 
         $doc = $p->fresh()->toSearchableArray();
 
@@ -109,7 +104,7 @@ class SearchEngineTest extends TestCase
 
         $this->get(route('shop.catalogue', ['q' => 'Rice']))->assertOk()->assertSee('sq=Rice', false);
         $this->get(route('shop.product', ['slug' => $p->slug, 'sq' => 'Rice']))->assertOk()->assertSee('name="sq"', false);
-        $this->get(route('shop.product', ['slug' => $p->slug, 'sq' => 'rice']))->assertOk();   // same session: counted once
+        $this->get(route('shop.product', ['slug' => $p->slug, 'sq' => 'rice']))->assertOk();
         $this->post(route('cart.add'), ['product_id' => $p->id, 'quantity' => 1, 'sq' => 'rice'])->assertRedirect();
 
         $term = SearchTerm::where('term', 'rice')->firstOrFail();
@@ -127,7 +122,7 @@ class SearchEngineTest extends TestCase
     {
         SearchAnalytics::recordSearch('maziwa', 3);
         SearchAnalytics::recordSearch('maziwa', 3);
-        SearchAnalytics::recordSearch('nothing here', 0);   // zero-result terms are not suggested
+        SearchAnalytics::recordSearch('nothing here', 0);
 
         $this->getJson(route('shop.suggest', ['q' => '']))->assertOk()->assertJsonPath('popular', ['maziwa']);
     }
@@ -158,7 +153,7 @@ class SearchEngineTest extends TestCase
         $this->assertContains('discount_percent:desc', $s['rankingRules']);
         $this->assertNotContains('popularity:desc', $s['rankingRules']);
         $this->assertSame(['oneTypo' => 5, 'twoTypos' => 9], $s['typoTolerance']['minWordSizeForTypos']);
-        $this->assertSame([SearchSettings::EMBEDDER => null], $s['embedders']);   // semantic off → embedder removed
+        $this->assertSame([SearchSettings::EMBEDDER => null], $s['embedders']);
         $this->assertSame('sku', $s['distinctAttribute']);
     }
 

@@ -2,13 +2,6 @@
 
 namespace App\Support;
 
-/**
- * TZS money helpers.
- *
- * Rounding rule: amounts are whole Tanzanian shillings stored as integers.
- * Line totals are unit price × quantity (exact integer maths); no
- * fractional shillings are ever produced, so no rounding is needed.
- */
 final class Money
 {
     public static function format(int|null $amount): string
@@ -20,7 +13,6 @@ final class Money
         return 'TSh '.number_format($amount, 0, '.', ',');
     }
 
-    /** Parse "12,500", "TSh 12500", "12500.00" into whole shillings, or null if invalid. */
     public static function parse(mixed $value): ?int
     {
         if (is_int($value)) {

@@ -7,14 +7,12 @@
     <link rel="stylesheet" href="{{ asset('css/lincare-footer.css') }}?v={{ @filemtime(public_path('css/lincare-footer.css')) }}">
 @endpush
 <footer id="contact" class="relative isolate overflow-hidden bg-gradient-to-b from-[#EAF0FF] via-[#F7F9FF] to-white">
-    {{-- Soft top waves --}}
     <svg class="pointer-events-none absolute inset-x-0 top-0 -z-10 h-28 w-full" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true">
         <path d="M0 0h1440v38c-180 34-360 52-560 30S480 8 300 22 80 70 0 58z" fill="#DCE6FF" opacity=".7"/>
         <path d="M0 0h1440v18c-220 40-420 46-640 20S420 18 260 40 60 60 0 44z" fill="#fff" opacity=".65"/>
     </svg>
 
     <div class="container-site lc-foot">
-        {{-- Brand --}}
         <div class="lc-foot__col">
             <a href="{{ route('home') }}" class="lc-foot__brand" aria-label="LinCare Home — home">
                 <span class="lc-foot__logo"><img src="{{ asset('images/logo-wide.png') }}" alt="LinCare" width="191" height="55" loading="lazy"></span>
@@ -27,7 +25,6 @@
             <x-social-links class="mt-6" />
         </div>
 
-        {{-- Explore --}}
         <nav class="lc-foot__col" aria-labelledby="foot-explore">
             <div class="lc-foot__head">
                 <span class="lc-foot__head-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg></span>
@@ -46,7 +43,6 @@
             </ul>
         </nav>
 
-        {{-- Our stores --}}
         <div class="lc-foot__col lc-foot__col--stores">
             <div class="lc-foot__head">
                 <span class="lc-foot__head-icon"><x-lc-icon name="map-pin" /></span>
@@ -67,11 +63,9 @@
         </div>
     </div>
 
-    {{-- Support / delivery strip --}}
     <div class="bg-[#EEF2FB]/90">
         <div class="container-site flex flex-col gap-4 py-5 text-[15px] text-deep lg:gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-y-3 lg:flex-nowrap lg:whitespace-nowrap">
-                {{-- Customer support (Admin → Store settings, falling back to .env). --}}
                 @if ($supportPhone)
                     <p class="flex items-center gap-3 sm:border-r sm:border-deep/20 sm:pr-6">
                         <x-lc-icon name="headset" class="size-7 text-brand" />
@@ -96,7 +90,6 @@
         </div>
     </div>
 
-    {{-- Navy base with red swoosh --}}
     <div class="relative">
         <svg class="block h-10 w-full sm:h-14" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true">
             <path d="M0 0c240 34 520 46 760 40S1240 16 1440 0v60H0z" fill="#E80909"/>

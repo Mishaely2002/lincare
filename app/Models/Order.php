@@ -10,12 +10,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
-/**
- * Order lifecycle (payment first, no cash on delivery):
- * pending_payment → awaiting_customer_care_confirmation → confirmed → processing
- * → ready_for_dispatch → out_for_delivery → delivered → completed   (+ cancelled)
- * Status changes go through App\Services\OrderWorkflow only.
- */
 class Order extends Model
 {
     use HasFactory;
@@ -34,7 +28,6 @@ class Order extends Model
 
     public const PAYMENT_STATUSES = Payment::STATUSES;
 
-    /** Rider-side delivery progress (orders.rider_status). */
     public const RIDER_STATUSES = [
         'assigned' => 'Assigned',
         'contact_pending' => 'Customer Contact Pending',
@@ -46,7 +39,6 @@ class Order extends Model
         'returned' => 'Returned to Store',
     ];
 
-    /** The happy path, in order — used for the customer timeline. */
     public const FLOW = [
         'pending_payment', 'awaiting_customer_care_confirmation', 'confirmed', 'processing',
         'ready_for_dispatch', 'out_for_delivery', 'delivered', 'completed',
@@ -108,8 +100,6 @@ class Order extends Model
         return 'order_number';
     }
 
-    // ── Relations ─────────────────────────────────────────────
-
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
@@ -165,13 +155,11 @@ class Order extends Model
         return $this->hasMany(DeliveryCommunication::class)->latest('id');
     }
 
-    /** Every GPS pin shared for this order, newest first. */
     public function gpsLocations(): HasMany
     {
         return $this->hasMany(DeliveryGpsLocation::class)->latest('id');
     }
 
-    /** The pin in use (newest submission). */
     public function currentGpsLocation(): HasOne
     {
         return $this->hasOne(DeliveryGpsLocation::class)->where('is_current', true)->latest('id');
@@ -197,7 +185,6 @@ class Order extends Model
         return $this->hasMany(LocationAccessLog::class)->latest('id');
     }
 
-    /** Location status, "awaiting" when no confirmation has been recorded yet. */
     public function locationStatus(): string
     {
         return $this->locationConfirmation?->location_confirmation_status ?? 'awaiting';
@@ -218,13 +205,6 @@ class Order extends Model
         return $this->hasMany(Refund::class)->orderByDesc('id');
     }
 
-    // ── Scopes ────────────────────────────────────────────────
-
-    public function scopeByStatus(Builder $query, string $status): Builder
-    {
-        return $query->where('status', $status);
-    }
-
     public function scopeRecent(Builder $query, int $days = 30): Builder
     {
         return $query->where('created_at', '>=', now()->subDays($days));
@@ -234,8 +214,6 @@ class Order extends Model
     {
         return $query->where('payment_status', 'paid');
     }
-
-    // ── Helpers ───────────────────────────────────────────────
 
     public function statusLabel(): string
     {
@@ -262,7 +240,6 @@ class Order extends Model
         return $this->awaitingPayment() && (! $this->payment_expires_at || $this->payment_expires_at->isFuture());
     }
 
-    /** Customer may cancel before Customer Care confirms (a paid order then needs a refund). */
     public function canBeCancelledByCustomer(): bool
     {
         return in_array($this->status, ['pending_payment', 'awaiting_customer_care_confirmation'], true)
@@ -284,7 +261,6 @@ class Order extends Model
         return self::badgeColor($this->status);
     }
 
-    /** Storefront badge CSS class. */
     public function badgeClass(): string
     {
         return match ($this->status) {

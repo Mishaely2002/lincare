@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** Who viewed or changed a customer's location, and when. */
 class LocationAccessLog extends Model
 {
     public const UPDATED_AT = null;
@@ -36,10 +35,5 @@ class LocationAccessLog extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
-    }
-
-    public function actionLabel(): string
-    {
-        return self::ACTIONS[$this->action] ?? $this->action;
     }
 }

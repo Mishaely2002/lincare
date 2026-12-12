@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** History of calls, emails and rider reports about one delivery. */
 class DeliveryCommunication extends Model
 {
     public const UPDATED_AT = null;

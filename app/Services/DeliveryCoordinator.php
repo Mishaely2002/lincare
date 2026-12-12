@@ -14,15 +14,8 @@ use App\Support\Phone;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Delivery location coordination by telephone (no maps, SMS or WhatsApp):
- * Customer Care confirms the location with the customer, the rider records
- * contact outcomes, and problems go back to Customer Care. Every step is kept
- * in delivery_communications and the audit log.
- */
 class DeliveryCoordinator
 {
-    /** What Customer Care can ask the customer to send. */
     public const REQUEST_ITEMS = [
         'exact_location' => 'Exact location',
         'landmark' => 'Nearby landmark',
@@ -30,7 +23,6 @@ class DeliveryCoordinator
         'directions' => 'Additional delivery directions',
     ];
 
-    /** Rider contact outcomes → [new rider status, report to Customer Care as delivery.issue reason]. */
     public const RIDER_OUTCOMES = [
         'reached' => ['contacted', null],
         'location_confirmed' => ['location_confirmed', null],
@@ -41,7 +33,6 @@ class DeliveryCoordinator
 
     public function __construct(private NotificationCenter $center) {}
 
-    /** Is a confirmed location required before dispatch? (Admin → Store settings; on by default.) */
     public static function confirmationRequired(): bool
     {
         $value = Setting::get('require_location_confirmation');
@@ -49,7 +40,6 @@ class DeliveryCoordinator
         return $value === null ? true : filter_var($value, FILTER_VALIDATE_BOOL);
     }
 
-    /** Create the "awaiting confirmation" record for a new order (idempotent). */
     public function open(Order $order): DeliveryLocationConfirmation
     {
         return DeliveryLocationConfirmation::firstOrCreate(['order_id' => $order->id], [
@@ -61,20 +51,6 @@ class DeliveryCoordinator
         ]);
     }
 
-    /** Throw unless the order's delivery location is confirmed (when the business rule is on). */
-    public function ensureConfirmed(Order $order, string $action): void
-    {
-        if (self::confirmationRequired() && ! $order->locationConfirmed()) {
-            throw new DomainException("Confirm the customer's delivery location with the customer before you {$action}.");
-        }
-    }
-
-    /**
-     * Customer Care records the result of a call.
-     *
-     * @param  array{status:string, confirmed_address?:?string, delivery_area_id?:?int, landmark?:?string,
-     *     additional_directions?:?string, alternative_contact_number?:?string, contact_notes?:?string, confirmed_at?:mixed}  $data
-     */
     public function recordConfirmation(Order $order, array $data, User $by): DeliveryLocationConfirmation
     {
         $status = $data['status'];
@@ -126,11 +102,6 @@ class DeliveryCoordinator
         });
     }
 
-    /**
-     * Email the customer asking for more location details.
-     *
-     * @param  list<string>  $items  keys of REQUEST_ITEMS
-     */
     public function requestDetails(Order $order, array $items, ?string $message, User $by): void
     {
         if (! $order->customer_email) {
@@ -153,7 +124,6 @@ class DeliveryCoordinator
             data: ['items' => $items, 'message' => $message ? mb_substr($message, 0, 1000) : null], actor: $by);
     }
 
-    /** The assigned rider records the outcome of contacting the customer. */
     public function riderContact(Order $order, Rider $rider, string $outcome, ?string $notes, ?string $directions, User $by): void
     {
         $this->assertRider($order, $rider);
@@ -169,7 +139,6 @@ class DeliveryCoordinator
         }
 
         $communication = DB::transaction(function () use ($order, $rider, $outcome, $notes, $directions, $by, $riderStatus) {
-            // A delivery already on the road keeps its "out for delivery" status.
             if ($order->status !== 'out_for_delivery') {
                 $order->forceFill(['rider_status' => $riderStatus])->save();
             }
@@ -187,7 +156,6 @@ class DeliveryCoordinator
         }
     }
 
-    /** Delivery could not be completed (the order goes back to "ready for dispatch"). */
     public function riderFailed(Order $order, Rider $rider, string $notes, User $by): void
     {
         $this->assertRider($order, $rider);
@@ -197,7 +165,6 @@ class DeliveryCoordinator
         $this->reportIssue($order, $rider, 'delivery_failed', $notes, $communication->id);
     }
 
-    /** The rider brought the items back after a failed delivery. */
     public function riderReturned(Order $order, Rider $rider, ?string $notes, User $by): void
     {
         $this->assertRider($order, $rider);

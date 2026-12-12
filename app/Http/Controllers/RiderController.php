@@ -9,11 +9,6 @@ use App\Services\OrderWorkflow;
 use DomainException;
 use Illuminate\Http\Request;
 
-/**
- * Rider dashboard. A rider sees ONLY orders assigned to them, only the
- * delivery details they need (no payments, prices or admin data), and can
- * only start / complete their own deliveries.
- */
 class RiderController extends Controller
 {
     public function index(Request $request)
@@ -100,7 +95,6 @@ class RiderController extends Controller
         return redirect()->route('rider.show', $order)->with('status', 'Recorded and Customer Care has been told. Return the items to the store, then press "Items returned to store".');
     }
 
-    /** Record what happened when the rider contacted the customer. Problems are reported to Customer Care. */
     public function contact(Request $request, Order $order, DeliveryCoordinator $coordinator)
     {
         $this->ownOrder($request, $order);
@@ -121,7 +115,6 @@ class RiderController extends Controller
         return back()->with('status', $issue ? 'Saved. Customer Care has been notified and will help.' : 'Saved.');
     }
 
-    /** After a failed delivery: the items are back at the store. */
     public function returned(Request $request, Order $order, DeliveryCoordinator $coordinator)
     {
         $this->ownOrder($request, $order);

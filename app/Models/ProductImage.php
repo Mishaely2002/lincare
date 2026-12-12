@@ -13,9 +13,6 @@ class ProductImage extends Model
 
     protected static function booted(): void
     {
-        // Remove the stored file when the image record is deleted, but only once the
-        // deletion is committed: if the surrounding save fails and rolls back, the
-        // record comes back and its file must still be there.
         static::deleted(function (ProductImage $image) {
             $path = $image->path;
             if ($path) {

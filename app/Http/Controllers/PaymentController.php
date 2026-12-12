@@ -15,11 +15,6 @@ class PaymentController extends Controller
 {
     public function __construct(private PaymentService $payments) {}
 
-    /**
-     * ClickPesa webhook (PAYMENT RECEIVED / PAYMENT FAILED). The payload is
-     * stored for audit but NEVER trusted: it only triggers a server-side
-     * status query against ClickPesa's API.
-     */
     public function webhook(Request $request)
     {
         $payload = $request->json()->all() ?: $request->all();
@@ -52,11 +47,6 @@ class PaymentController extends Controller
         return response()->json(['received' => true]);
     }
 
-    /**
-     * Return URL configured in the ClickPesa dashboard. ClickPesa does not
-     * document query parameters for it, so we send the customer to their most
-     * recent order awaiting payment, where the status is verified server-side.
-     */
     public function return(Request $request)
     {
         $user = $request->user();
@@ -73,12 +63,10 @@ class PaymentController extends Controller
             : redirect()->route('account.orders.index');
     }
 
-    /** "Pay now" — new ClickPesa attempt for an unpaid order still inside its payment window. */
     public function pay(Request $request, Order $order)
     {
         $this->authorizeOwner($request, $order);
 
-        // A payment may already have gone through: check before asking for money again.
         if ($order->payments()->whereIn('status', ['pending', 'processing'])->exists()) {
             $this->payments->verifyOrder($order);
             $order->refresh();
@@ -103,7 +91,6 @@ class PaymentController extends Controller
         return redirect()->away($payment->checkout_url);
     }
 
-    /** Payment status page shown after returning from ClickPesa; verifies with ClickPesa (throttled). */
     public function status(Request $request, Order $order)
     {
         $this->authorizeOwner($request, $order);
@@ -112,7 +99,6 @@ class PaymentController extends Controller
         return view('shop.payment-status', ['order' => $order->refresh()->load(['items', 'payments'])]);
     }
 
-    /** JSON polled by the status page. */
     public function poll(Request $request, Order $order)
     {
         $this->authorizeOwner($request, $order);
@@ -131,7 +117,6 @@ class PaymentController extends Controller
     private function verifyThrottled(Order $order): void
     {
         if (! $order->isPaid() && $order->payments()->whereIn('status', ['pending', 'processing'])->exists()) {
-            // ClickPesa allows 120 requests/min per IP: at most one check per order every 5 seconds.
             RateLimiter::attempt('verify-order:'.$order->id, 1, fn () => $this->payments->verifyOrder($order), 5);
         }
     }

@@ -23,7 +23,6 @@ class ManageRiders extends ManageRecords
         ];
     }
 
-    /** Creates/updates the rider's sign-in account and rider profile together. */
     public static function saveRider(Rider $rider, array $data): Rider
     {
         return DB::transaction(function () use ($rider, $data) {
@@ -32,7 +31,7 @@ class ManageRiders extends ManageRecords
             if (filled($data['password'] ?? null)) {
                 $user->password = $data['password'];
             }
-            $user->email_verified_at ??= now();   // registered by an administrator: active straight away
+            $user->email_verified_at ??= now();
             $user->save();
             $user->assignRole(Access::RIDER);
 

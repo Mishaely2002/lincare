@@ -11,7 +11,6 @@
     <link rel="stylesheet" href="{{ asset('css/lincare-notifications.css') }}?v={{ @filemtime(public_path('css/lincare-notifications.css')) }}">
 @endpush
 <header class="sticky top-0 z-40 bg-white shadow-[0_6px_20px_-14px_rgb(8_8_90/0.45)]">
-    {{-- Logo · search · icons --}}
     <div class="container-site lc-shop-top flex items-center gap-3 py-3 sm:gap-6">
         <a href="{{ route('shop.home') }}" class="shrink-0" aria-label="LinCare Supermarket home">
             <img src="{{ asset('images/logo-wide.png') }}" alt="LinCare Supermarket" width="191" height="55" class="h-10 w-auto mix-blend-multiply sm:h-12">
@@ -51,7 +50,6 @@
         </nav>
     </div>
 
-    {{-- Blue navigation bar --}}
     <nav class="bg-[#0A1AA8]" aria-label="Main">
         <div class="container-site lc-shopnav flex flex-wrap items-center gap-1 py-1.5">
             <a href="{{ route('shop.home') }}" @class([$navItem, $navActive => request()->routeIs('shop.home')])><x-lc-icon name="home" class="size-5" /> Home</a>
@@ -107,7 +105,6 @@
     </nav>
 </header>
 <script>
-// Close nav dropdowns when clicking elsewhere / opening another one.
 document.addEventListener('click', e => {
     document.querySelectorAll('details[data-dropdown][open]').forEach(d => { if (!d.contains(e.target)) d.removeAttribute('open'); });
 });

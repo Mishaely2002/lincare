@@ -9,7 +9,6 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 
-/** Branded password-reset email (customers and staff). Sent from a queued notification. */
 class PasswordResetMail extends Mailable
 {
     use Queueable, SerializesModels;

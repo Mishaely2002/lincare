@@ -12,7 +12,6 @@ class CreateProduct extends CreateRecord
 
     protected function mutateFormDataBeforeCreate(array $data): array
     {
-        // Server-side guard: users without these permissions cannot set them.
         if (! Auth::user()->can('products.publish')) {
             $data['status'] = 'draft';
         }

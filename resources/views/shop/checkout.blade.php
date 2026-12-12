@@ -43,7 +43,6 @@
                     <h2 class="text-xl tracking-tight mb-2">Delivery location</h2>
                     <p class="text-sm text-muted">Share where you are and our rider comes straight to you. No need to type an address.</p>
 
-                    {{-- The customer's GPS pin is the delivery address. The browser asks permission first. --}}
                     @php
                         $gpsLat = old('gps_latitude', $draft['gps_latitude'] ?? null);
                         $gpsLng = old('gps_longitude', $draft['gps_longitude'] ?? null);

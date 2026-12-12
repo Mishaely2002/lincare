@@ -64,7 +64,7 @@ class DashboardAndHomeTest extends TestCase
             ->assertSee('hero-canned-basket-1920.webp')
             ->assertSee('Shop by Categories')
             ->assertSee('Special Offers')->assertSee('Coca-Cola 1.5L')->assertSee('-20%')
-            ->assertSee('Up to')                         // real max discount badge
+            ->assertSee('Up to')
             ->assertSee('Your Cart Summary')->assertSee('TSh 4,800')
             ->assertSee('Proceed to Checkout')
             ->assertSee('Track Order');

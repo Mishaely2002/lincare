@@ -19,10 +19,6 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use UnitEnum;
 
-/**
- * Email activity: every queued business email with its SMTP outcome.
- * "Sent" = accepted by the mail server, not proof the recipient read it.
- */
 class EmailLogResource extends Resource
 {
     protected static ?string $model = EmailLog::class;

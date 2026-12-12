@@ -6,10 +6,6 @@ use App\Models\Order;
 use App\Support\Phone;
 use Illuminate\Http\Request;
 
-/**
- * Storefront notification centre for customers and riders (staff use the
- * admin bell). A user only ever sees their own notifications.
- */
 class NotificationController extends Controller
 {
     public function index(Request $request)
@@ -17,7 +13,6 @@ class NotificationController extends Controller
         $user = $request->user();
         $notifications = $user->notifications()->latest()->paginate(20);
 
-        // Riders: customer contact is shown live, and only while the order is still theirs.
         $riderId = $user->rider?->id;
         $orderIds = $notifications->getCollection()->filter(fn ($n) => data_get($n->data, 'lc.live_contact'))
             ->pluck('data.lc.order_id')->filter()->unique();
@@ -33,14 +28,12 @@ class NotificationController extends Controller
         ]);
     }
 
-    /** Mark one notification read and go to what it is about. */
     public function open(Request $request, string $id)
     {
         $notification = $request->user()->notifications()->whereKey($id)->firstOrFail();
         $notification->markAsRead();
 
         $url = (string) data_get($notification->data, 'lc.url', '');
-        // Only follow links inside this site (no open redirects).
         $safe = $url !== '' && str_starts_with($url, url('/')) ? $url : route('notifications.index');
 
         return redirect()->to($safe);

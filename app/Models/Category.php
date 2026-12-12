@@ -71,7 +71,6 @@ class Category extends Model
         return $query->whereNull('parent_id');
     }
 
-    /** Category id plus its active descendants' ids (two levels is the supported depth). */
     public function selfAndChildIds(): array
     {
         return array_merge([$this->id], $this->children()->active()->pluck('id')->all());

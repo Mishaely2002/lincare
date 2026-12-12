@@ -22,12 +22,6 @@ class CartController extends Controller
         ]);
     }
 
-    /**
-     * "Proceed to checkout" from the cart. Guests are sent to sign in or
-     * register first (auth middleware keeps this URL as the intended one and
-     * the guest cart is merged on sign-in); everyone lands on their account
-     * dashboard, where they confirm the order, request delivery and pay.
-     */
     public function continue()
     {
         return redirect()->to(route('account.dashboard').'#your-cart');
@@ -38,7 +32,7 @@ class CartController extends Controller
         $data = $request->validate([
             'product_id' => ['required', 'integer'],
             'quantity' => ['nullable', 'integer', 'min:1', 'max:999'],
-            'sq' => ['nullable', 'string', 'max:100'],   // the search that led here (analytics only)
+            'sq' => ['nullable', 'string', 'max:100'],
         ]);
 
         $product = Product::visible()->find($data['product_id']);
@@ -52,7 +46,6 @@ class CartController extends Controller
             return $this->respond($request, false, $e->getMessage());
         }
 
-        // Customer Care: first cart activity of a signed-in customer each day.
         $user = $request->user();
         if ($user && ! $user->isStaff()) {
             app(\App\Services\Notifications\NotificationCenter::class)->record('cart.activity', 'user:'.$user->id.':'.now()->toDateString(),

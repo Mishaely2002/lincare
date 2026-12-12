@@ -7,7 +7,6 @@
     <p style="margin:0 0 14px;">Hello {{ $riderName }},</p>
 
     @if ($kind === 'removed')
-        {{-- No customer details for a rider who no longer holds the order. --}}
         <p style="margin:0 0 18px;">Order <strong>#{{ $order->order_number }}</strong> has been <strong>reassigned to another rider</strong>. You no longer need to deliver it, and it has been removed from your delivery dashboard.</p>
         <p style="margin:0 0 18px;">If you already collected the items, please return them to the store and speak to the dispatch team.</p>
         @include('emails.partials.button', ['url' => $url, 'label' => 'Open my deliveries'])

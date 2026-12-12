@@ -10,7 +10,6 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 
-/** "Thank you for opening an account" email, queued so registration stays fast. */
 class WelcomeMail extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels;

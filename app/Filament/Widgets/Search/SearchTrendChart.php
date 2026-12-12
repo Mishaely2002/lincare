@@ -5,7 +5,6 @@ namespace App\Filament\Widgets\Search;
 use App\Services\SearchAnalytics;
 use Filament\Widgets\ChartWidget;
 
-/** Daily searches, searches with no results, clicks and add-to-carts (Admin → Search engine → Analytics). */
 class SearchTrendChart extends ChartWidget
 {
     public int $days = 30;

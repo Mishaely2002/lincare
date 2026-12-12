@@ -16,7 +16,6 @@ class EditProduct extends EditRecord
 
     protected function mutateFormDataBeforeSave(array $data): array
     {
-        // Server-side guard against tampered Livewire payloads.
         if (! Auth::user()->can('products.price')) {
             unset($data['price'], $data['compare_at_price']);
         }

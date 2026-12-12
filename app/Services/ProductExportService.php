@@ -8,7 +8,6 @@ use OpenSpout\Common\Entity\Style\Style;
 use OpenSpout\Writer\CSV\Writer as CsvWriter;
 use OpenSpout\Writer\XLSX\Writer as XlsxWriter;
 
-/** Writes the product catalogue (or a blank template) in the import column format. */
 class ProductExportService
 {
     public function template(string $path): void
@@ -56,7 +55,7 @@ class ProductExportService
                     $p->is_featured ? 'yes' : 'no',
                     $p->max_per_order,
                     implode('|', $p->tags ?? []),
-                    $p->inventory?->quantity_on_hand ?? 0, // exported as current stock for reference
+                    $p->inventory?->quantity_on_hand ?? 0,
                     $p->inventory?->low_stock_threshold,
                     $p->images->map(fn ($i) => $i->url)->implode('|'),
                 ]));

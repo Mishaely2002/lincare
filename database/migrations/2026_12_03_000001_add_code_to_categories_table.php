@@ -9,7 +9,6 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('categories', function (Blueprint $table) {
-            // Short business code, e.g. BEV, DAI, PAN. Usable in imports.
             $table->string('code', 10)->nullable()->unique()->after('id');
         });
     }

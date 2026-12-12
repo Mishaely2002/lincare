@@ -30,16 +30,13 @@ class AdminPanelProvider extends PanelProvider
             ->login()
             ->passwordReset()
             ->brandName('LinCare Supermarket Admin')
-            // Padding-trimmed copy of the client logo (same artwork, not recoloured).
             ->brandLogo(fn () => asset('images/logo-wide.png'))
             ->brandLogoHeight('2.6rem')
             ->favicon(asset(config('brand.logo')))
             ->font('DM Sans')
             ->darkMode(false)
             ->sidebarCollapsibleOnDesktop()
-            // Navigate between admin pages without full reloads (only the content is swapped).
             ->spa()
-            // Internal notification bell (notifications table): unread count, history, read/unread.
             ->databaseNotifications()
             ->databaseNotificationsPolling('30s')
             ->globalSearchKeyBindings(['ctrl+k', 'command+k'])
@@ -55,11 +52,9 @@ class AdminPanelProvider extends PanelProvider
                 NavigationGroup::make('Storefront'),
                 NavigationGroup::make('Administration'),
             ])
-            // LinCare admin look (public/css/admin-theme.css) + sidebar/top-bar additions.
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => new HtmlString(
                 '<link rel="stylesheet" href="'.asset('css/admin-theme.css').'?v='.@filemtime(public_path('css/admin-theme.css')).'">'
             ))
-            // Leaflet map + live location script, only on the order page.
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('partials.gps-assets'), scopes: \App\Filament\Resources\Orders\Pages\ViewOrder::class)
             ->renderHook(PanelsRenderHook::SIDEBAR_FOOTER, fn () => view('filament.hooks.sidebar-footer'))
             ->renderHook(PanelsRenderHook::USER_MENU_BEFORE, fn () => view('filament.hooks.topbar-user'))

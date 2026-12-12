@@ -8,16 +8,10 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Services\EmailDispatcher;
 
-/**
- * Generates (and stores) the daily snapshot, then queues ONE consolidated
- * email per management recipient. Each (date, recipient) is sent once unless
- * an administrator explicitly forces a resend.
- */
 class DailyReportSender
 {
     public function __construct(private DailyBusinessReport $builder, private EmailDispatcher $mailer) {}
 
-    /** @return list<string> */
     public static function recipients(): array
     {
         return EmailDispatcher::parseList(Setting::get('management_report_emails') ?: config('notifications.management_emails'));
@@ -31,10 +25,6 @@ class DailyReportSender
         );
     }
 
-    /**
-     * @param  list<string>|null  $to  override recipients (manual/testing)
-     * @return array{report: DailyReport, queued: int, skipped: int, recipients: list<string>}
-     */
     public function send(string $date, bool $force = false, ?array $to = null, ?User $by = null): array
     {
         $report = $this->generate($date, $by);

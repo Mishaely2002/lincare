@@ -7,7 +7,6 @@ use App\Services\OrderWorkflow;
 use DomainException;
 use Illuminate\Http\Request;
 
-/** My Orders: history, real timeline, receipt confirmation, cancellation requests. */
 class OrderController extends Controller
 {
     public function index(Request $request)

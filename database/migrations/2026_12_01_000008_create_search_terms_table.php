@@ -4,10 +4,6 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-/**
- * Aggregated customer search terms (no personal data): what people search
- * for and which searches find nothing — used to add synonyms and products.
- */
 return new class extends Migration
 {
     public function up(): void

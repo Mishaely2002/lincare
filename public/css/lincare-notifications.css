@@ -1,5 +1,3 @@
-/* Storefront notification centre + rider delivery coordination.
-   Plain CSS (public/css/app.css is precompiled Tailwind). */
 .lc-ntf-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .75rem; }
 .lc-ntf-banner { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1.25rem; padding: 1rem; border-radius: 1rem; background: #0B2FC9; color: #fff; }
 .lc-ntf-banner::before, .lc-ntf-banner::after { content: ""; flex: 1; max-width: 9rem; height: 2px; background: linear-gradient(90deg, rgba(255,255,255,0), #fff); }
@@ -17,7 +15,6 @@
 .lc-ntf__actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .7rem; }
 .lc-ntf__actions form { margin: 0; }
 
-/* Big click-to-call button */
 .lc-call { display: inline-flex; align-items: center; justify-content: center; gap: .6rem; padding: .85rem 1.4rem; border-radius: .9rem; background: #E80909; color: #fff !important; font-weight: 800; letter-spacing: .02em; text-decoration: none; box-shadow: 0 12px 24px -14px rgba(232,9,9,.9); }
 .lc-call:hover { background: #C10606; }
 .lc-call svg { width: 1.25rem; height: 1.25rem; }

@@ -8,7 +8,6 @@ use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
-/** Idempotent: safe to re-run after adding permissions in App\Support\Access. */
 class RolesAndPermissionsSeeder extends Seeder
 {
     public function run(): void

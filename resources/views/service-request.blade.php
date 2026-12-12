@@ -55,7 +55,6 @@
                         </select>
                     </div>
                     <x-field name="notes" label="Notes" type="textarea" class="sm:col-span-2" maxlength="1000" placeholder="Anything useful, e.g. car type, location, or your shopping list." />
-                    {{-- Honeypot: real visitors never fill this. --}}
                     <div class="hidden" aria-hidden="true"><label>Leave empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
                     <div class="sm:col-span-2">
                         <button class="btn btn-red w-full sm:w-auto">Send request <x-lc-icon name="arrow-up-right" class="size-4" /></button>

@@ -19,7 +19,6 @@ use Filament\Pages\Dashboard as BaseDashboard;
 use Filament\Pages\Dashboard\Concerns\HasFilters;
 use Filament\Support\Icons\Heroicon;
 
-/** "Admin Dashboard" layout: KPIs → analytics → recent orders + quick actions → products → work queues. */
 class Dashboard extends BaseDashboard
 {
     use HasFilters;

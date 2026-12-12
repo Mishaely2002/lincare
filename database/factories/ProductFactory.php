@@ -8,7 +8,6 @@ use App\Models\Unit;
 use App\Services\InventoryService;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
-/** @extends Factory<Product> */
 class ProductFactory extends Factory
 {
     public function definition(): array

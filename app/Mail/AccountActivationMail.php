@@ -9,7 +9,6 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 
-/** Branded "activate your account" email with a signed, expiring link. */
 class AccountActivationMail extends Mailable
 {
     use Queueable, SerializesModels;

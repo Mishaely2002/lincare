@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use Tests\TestCase;
 
-/** Browser-facing security: headers, HTTPS redirect/HSTS and secure links once hosted on HTTPS. */
 class SecurityHeadersTest extends TestCase
 {
     public function test_every_page_sends_browser_security_headers(): void

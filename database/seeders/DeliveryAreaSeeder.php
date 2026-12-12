@@ -5,11 +5,6 @@ namespace Database\Seeders;
 use App\Models\DeliveryArea;
 use Illuminate\Database\Seeder;
 
-/**
- * Starting delivery coverage for Dar es Salaam. Only creates rows that do not
- * exist yet, so admin edits (fees, deactivations) are never overwritten.
- * Review and adjust in Admin → Delivery areas before going live.
- */
 class DeliveryAreaSeeder extends Seeder
 {
     public const AREAS = [

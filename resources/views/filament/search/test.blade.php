@@ -14,7 +14,7 @@
                 @foreach ($results as $i => $r)
                     <tr>
                         <td>{{ $i + 1 }}</td>
-                        <td>{!! $r['name'] !!}</td>{{-- escaped by ProductSearch; only <mark> added --}}
+                        <td>{!! $r['name'] !!}</td>
                         <td>{{ $r['sku'] }}</td><td>{{ $r['brand'] }}</td><td>{{ $r['category'] }}</td>
                         <td class="num">{{ $r['price'] }}</td>
                         <td>{!! $r['in_stock'] ? '<span class="lc-se-ok">In stock</span>' : '<span class="lc-se-bad">Out</span>' !!}</td>

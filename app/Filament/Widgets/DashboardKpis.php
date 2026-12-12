@@ -13,7 +13,6 @@ use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
-/** Total sales · total orders · total customers · low stock (with period comparison). */
 class DashboardKpis extends StatsOverviewWidget
 {
     use InteractsWithPageFilters;
@@ -34,7 +33,6 @@ class DashboardKpis extends StatsOverviewWidget
         $p = DashboardPeriod::resolve($this->pageFilters);
         $user = auth()->user();
 
-        // Sales = verified ClickPesa payments only (never unpaid or cancelled-unpaid orders).
         $sales = fn ($from, $to) => (int) Order::whereIn('payment_status', ['paid', 'refunded'])->whereBetween('paid_at', [$from, $to])->sum('total')
             - (int) \App\Models\Refund::where('status', 'completed')->whereBetween('completed_at', [$from, $to])->sum('amount');
         $orders = fn ($from, $to) => Order::whereBetween('created_at', [$from, $to])->where(fn ($query) => $query->where('status', '!=', 'cancelled')->orWhereNotNull('paid_at'))->count();

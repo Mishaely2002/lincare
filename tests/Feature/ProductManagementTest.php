@@ -126,7 +126,6 @@ class ProductManagementTest extends TestCase
         Storage::disk('public')->assertExists($product->images[0]->path);
         $this->assertDatabaseHas('audit_logs', ['action' => 'product.photos_updated', 'auditable_id' => $product->id]);
 
-        // Inventory managers cannot change photos.
         Livewire::actingAs($this->userWithRole(Access::INVENTORY_MANAGER))->test(ListProducts::class)
             ->assertActionHidden(TestAction::make('photos')->table($product));
     }

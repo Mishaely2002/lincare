@@ -47,7 +47,6 @@
 <div class="container-site py-6">
     <div class="grid gap-6 md:grid-cols-2 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_320px]">
 
-        {{-- ── Gallery ─────────────────────────────────────── --}}
         <div data-zoom-gallery data-images="{{ $galleryImages->toJson() }}">
             <div class="card relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-white">
                 @if ($onOffer)
@@ -90,7 +89,6 @@
             @endif
         </div>
 
-        {{-- ── Product info ────────────────────────────────── --}}
         <div>
             <h1 class="text-2xl leading-tight sm:text-[1.9rem]">{{ $product->name }}</h1>
             @if ($product->name_sw && $product->name_sw !== $product->name)<p class="mt-1 text-muted">{{ $product->name_sw }}</p>@endif
@@ -124,7 +122,6 @@
                 <p class="mt-4 leading-relaxed text-muted">{{ $product->short_description }}</p>
             @endif
 
-            {{-- Key specifications --}}
             <ul class="mt-5 space-y-2.5 border-t border-line pt-5 text-[15px]">
                 @foreach ($specs as [$icon, $label, $value])
                     <li class="flex items-start gap-3"><x-lc-icon :name="$icon" class="mt-0.5 size-5 shrink-0 text-deep" /><span><span class="text-muted">{{ $label }}:</span> <span class="font-medium text-deep">{{ $value }}</span></span></li>
@@ -134,7 +131,6 @@
                 @endforeach
             </ul>
 
-            {{-- Quantity + actions --}}
             @if ($limit > 0)
                 <form method="POST" action="{{ route('cart.add') }}" class="mt-6 space-y-3">
                     @csrf
@@ -160,7 +156,6 @@
                 <div class="alert-warn alert mt-6"><x-lc-icon name="info" class="size-5 shrink-0" /><p>This product is currently out of stock. Contact us and we’ll tell you when it’s back.@if ($alternatives->isNotEmpty()) <a href="#alternatives" class="font-semibold underline">See in-stock alternatives</a>.@endif</p></div>
             @endif
 
-            {{-- Product inquiry / contact seller --}}
             <div class="mt-6 card p-5 sm:p-6">
                 <h3 class="text-base font-semibold mb-3">Have a question about this product?</h3>
                 <p class="text-sm text-muted mb-4">Send us a message and we’ll get back to you with details about availability, pricing, or specifications.</p>
@@ -198,7 +193,6 @@
             @endauth
         </div>
 
-        {{-- ── Store / contact sidebar ─────────────────────── --}}
         <aside class="space-y-4 md:col-span-2 xl:col-span-1" aria-label="Store and contact">
             <div class="card p-5">
                 <div class="flex items-center gap-3">
@@ -252,7 +246,6 @@
         </aside>
     </div>
 
-    {{-- ── Description & specifications ───────────────────── --}}
     @if ($product->description || $attributes->isNotEmpty())
         <div class="mt-10 grid gap-6 border-t border-line pt-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <section>
@@ -298,7 +291,6 @@
     @endif
 </div>
 
-{{-- Sticky buy bar on phones --}}
 @if ($limit > 0)
     <div class="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 p-3 backdrop-blur md:hidden">
         <form method="POST" action="{{ route('cart.add') }}" class="flex items-center gap-2">
@@ -315,7 +307,6 @@
 @endif
 
 <script>
-    // "Show contact": reveal the store phone number (works without JS via the hidden link's fallback).
     document.querySelector('[data-reveal-contact]')?.addEventListener('click', (e) => {
         e.currentTarget.hidden = true;
         document.querySelector('[data-revealed-contact]').hidden = false;
