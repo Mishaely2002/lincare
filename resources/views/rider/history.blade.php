@@ -15,7 +15,7 @@
                 <li class="flex flex-wrap items-center justify-between gap-3 p-4">
                     <div>
                         <p class="font-semibold text-deep">#{{ $order->order_number }}</p>
-                        <p class="text-sm text-muted">{{ $order->ward }}, {{ $order->district }} · {{ ($order->delivered_at ?? $order->updated_at)->format('d M Y, H:i') }}</p>
+                        <p class="text-sm text-muted">{{ collect([$order->ward, $order->district])->filter()->implode(', ') ?: ($order->landmark ?: 'GPS location') }} · {{ ($order->delivered_at ?? $order->updated_at)->format('d M Y, H:i') }}</p>
                     </div>
                     <span class="badge {{ $order->badgeClass() }}">{{ $order->statusLabel() }}</span>
                 </li>

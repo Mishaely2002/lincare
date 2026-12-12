@@ -26,7 +26,7 @@
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div>
                             <p class="font-semibold text-deep">#{{ $order->order_number }} · {{ $order->items_count }} item(s)</p>
-                            <p class="text-sm text-muted">{{ $order->ward }}, {{ $order->district }}</p>
+                            <p class="text-sm text-muted">{{ collect([$order->ward, $order->district])->filter()->implode(', ') ?: ($order->landmark ?: 'GPS location') }}</p>
                         </div>
                         <div class="flex flex-wrap gap-2">
                             @if ($order->riderStatusLabel())<span class="lc-pill-status">{{ $order->riderStatusLabel() }}</span>@endif

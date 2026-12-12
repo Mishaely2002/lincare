@@ -39,7 +39,6 @@ class CheckoutController extends Controller
 
         $user = $request->user();
         $draft = $request->session()->get(self::DRAFT, []);
-        $areas = DeliveryArea::active()->ordered()->get(['id', 'region', 'district', 'ward', 'delivery_fee', 'free_delivery_eligible']);
 
         return view('shop.checkout', [
             'items' => $result['items'],
@@ -50,8 +49,6 @@ class CheckoutController extends Controller
             // The default saved address's map pin, offered when nothing was shared in this checkout yet.
             'savedPin' => filled($draft['gps_latitude'] ?? null) ? null
                 : $user?->addresses()->whereNotNull('latitude')->whereNotNull('longitude')->orderByDesc('is_default')->latest('updated_at')->first(),
-            'areas' => $areas,
-            'areaTree' => $this->areaTree($areas),
             'threshold' => Setting::int('free_delivery_threshold'),
             'defaultFee' => Setting::int('default_delivery_fee'),
             'deliveryInstructions' => Setting::get('delivery_instructions'),
@@ -70,26 +67,20 @@ class CheckoutController extends Controller
             'customer_name' => ['required', 'string', 'max:120'],
             'customer_phone' => ['required', 'string', 'max:20', 'regex:/^\+?[0-9 ]{9,15}$/', \App\Support\Phone::rule()],
             'customer_email' => ['required', 'email', 'max:255'],
-            'delivery_area_id' => ['required', 'integer'],
-            'street' => ['required', 'string', 'max:160'],
             'house_number' => ['nullable', 'string', 'max:100'],
-            'landmark' => ['nullable', 'string', 'max:160'],
+            'landmark' => ['nullable', 'string', 'max:160', 'required_without:gps_latitude'],
             'delivery_instructions' => ['nullable', 'string', 'max:500'],
-            // Optional GPS pin (filled by the browser only after the customer pressed "Share my location").
-            'gps_latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:gps_longitude'],
+            // The delivery location: the customer's GPS pin (filled by the browser only after they allowed it),
+            // or, when the phone cannot share one, a landmark that Customer Care confirms by phone.
+            'gps_latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:gps_longitude', 'required_without:landmark'],
             'gps_longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:gps_latitude'],
             'gps_accuracy' => ['nullable', 'numeric', 'min:0', 'max:100000'],
             'gps_captured_at' => ['nullable', 'integer'],
         ], [
             'customer_phone.regex' => 'Enter a valid phone number, e.g. 0712 345 678.',
-            'delivery_area_id.required' => 'Choose your region, district and ward.',
-            'street.required' => 'Enter your street or mtaa.',
+            'gps_latitude.required_without' => 'Tap "Share my location" and allow location access, or describe where you are in "Nearby landmark".',
+            'landmark.required_without' => 'If you cannot share your location, describe where you are here.',
         ]);
-
-        $area = DeliveryArea::active()->find($data['delivery_area_id']);
-        if (! $area) {
-            return back()->withInput()->withErrors(['delivery_area_id' => 'Sorry, we do not deliver to that area yet. Please choose another ward.']);
-        }
 
         if (filled($data['gps_latitude'] ?? null)) {
             try {
@@ -104,10 +95,10 @@ class CheckoutController extends Controller
         $request->session()->put(self::DRAFT, $data);
 
         // Customer Care: customer reached checkout (once per customer per day).
-        $quote = $this->pricing->quote($area, $this->cart->revalidate()['subtotal']);
+        $quote = $this->pricing->quote(null, $this->cart->revalidate()['subtotal']);
         app(\App\Services\Notifications\NotificationCenter::class)->record('checkout.started', 'user:'.$request->user()->id.':'.now()->toDateString(),
             subject: $request->user(), data: [
-                'phone' => $data['customer_phone'], 'delivery_area_id' => $area->id, 'street' => $data['street'],
+                'phone' => $data['customer_phone'], 'delivery_area_id' => null, 'street' => $data['landmark'] ?? null,
                 'subtotal' => $quote['subtotal'], 'delivery_fee' => $quote['delivery_fee'], 'free_delivery' => $quote['free_delivery'],
             ]);
 
@@ -181,11 +172,12 @@ class CheckoutController extends Controller
                         'customer_name' => $draft['customer_name'],
                         'customer_phone' => $draft['customer_phone'],
                         'customer_email' => $draft['customer_email'],
-                        'delivery_area_id' => $area->id,
-                        'region' => $area->region,
-                        'district' => $area->district,
-                        'ward' => $area->ward,
-                        'street' => $draft['street'],
+                        // Located by the shared GPS pin; Customer Care can add district / ward when confirming.
+                        'delivery_area_id' => $area?->id,
+                        'region' => $area?->region,
+                        'district' => $area?->district,
+                        'ward' => $area?->ward,
+                        'street' => $draft['street'] ?? null,
                         'house_number' => $draft['house_number'] ?? null,
                         'landmark' => $draft['landmark'] ?? null,
                         'delivery_instructions' => $draft['delivery_instructions'] ?? null,
@@ -257,16 +249,12 @@ class CheckoutController extends Controller
     private function draftOrRedirect(Request $request): array
     {
         $draft = $request->session()->get(self::DRAFT);
-        if (! $draft || empty($draft['delivery_area_id'])) {
-            return [null, null, redirect()->route('checkout')->with('error', 'Please enter your delivery details first.')];
+        if (! $draft || (empty($draft['gps_latitude']) && empty($draft['landmark']))) {
+            return [null, null, redirect()->route('checkout')->with('error', 'Please share your delivery location first.')];
         }
 
-        $area = DeliveryArea::active()->find($draft['delivery_area_id']);
-        if (! $area) {
-            return [null, null, redirect()->route('checkout')->withErrors(['delivery_area_id' => 'We no longer deliver to that area. Please choose another ward.'])];
-        }
-
-        return [$draft, $area, null];
+        // Orders are located by the shared pin; no delivery area is chosen at checkout.
+        return [$draft, null, null];
     }
 
     private function fingerprint($items, array $quote): string
@@ -275,16 +263,5 @@ class CheckoutController extends Controller
             $items->map(fn ($i) => [$i->product_id, $i->quantity, $i->unit_price])->values()->all(),
             $quote['delivery_fee'], $quote['total'], $quote['area_id'],
         ]));
-    }
-
-    /** region → district → [[id, ward, fee]] for the dependent dropdowns. */
-    private function areaTree($areas): array
-    {
-        $tree = [];
-        foreach ($areas as $a) {
-            $tree[$a->region][$a->district][] = ['id' => $a->id, 'ward' => $a->ward];
-        }
-
-        return $tree;
     }
 }

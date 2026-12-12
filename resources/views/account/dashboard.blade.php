@@ -147,7 +147,7 @@
                     @endif
 
                     <a href="{{ route('checkout') }}" class="btn btn-red w-full">Confirm order &amp; request delivery <x-lc-icon name="arrow-right" class="size-4" /></a>
-                    <p class="text-xs leading-relaxed text-muted">Next: choose your delivery area and address, review the exact total, then pay securely with ClickPesa. The final delivery fee depends on your area.</p>
+                    <p class="text-xs leading-relaxed text-muted">Next: share your delivery location, review the exact total, then pay securely with ClickPesa.</p>
                 </div>
             </div>
         @else

@@ -191,7 +191,7 @@ class GpsDeliveryLocationTest extends TestCase
         $this->assertSame('checkout', $order->currentGpsLocation()->first()->source);
         $this->assertSame(0, $this->care->notifications()->where('type', 'lincare.location.gps_shared')->count());
 
-        $this->actingAs($this->customer)->get(route('checkout'))->assertOk()->assertSee('Share your exact location')->assertSee('Update my location')->assertSee('data-gps-share', false);
+        $this->actingAs($this->customer)->get(route('checkout'))->assertOk()->assertSee('Your location')->assertSee('Update my location')->assertSee('data-gps-share', false);
     }
 
     // 2. Customer Care verification

@@ -8,10 +8,11 @@ use App\Models\Setting;
 /**
  * Server-side delivery charge. The browser never sends a fee.
  *
- * Business rule: delivery is FREE when the area is in Dar es Salaam, the
- * area is marked free-delivery eligible, and the PRODUCT subtotal is at least
- * the configured threshold (default TSh 70,000). Every other delivery pays
- * the area's fee (or the default fee). Total = product subtotal + delivery fee.
+ * Business rule: delivery is FREE when the PRODUCT subtotal is at least the
+ * configured threshold (default TSh 70,000) and, for orders tied to a delivery
+ * area, that area is in Dar es Salaam and free-delivery eligible. Orders placed
+ * with the customer's shared location (no area chosen) pay the standard fee from
+ * Settings. Total = product subtotal + delivery fee.
  */
 class DeliveryPricing
 {
@@ -47,13 +48,14 @@ class DeliveryPricing
     }
 
     /**
-     * @return array{subtotal:int, delivery_fee:int, total:int, free_delivery:bool, free_area:bool, threshold:int, base_fee:int, area_id:int, area:string, amount_to_free:int}
+     * @param  ?DeliveryArea  $area  null = delivery to the customer's shared location (standard fee)
+     * @return array{subtotal:int, delivery_fee:int, total:int, free_delivery:bool, free_area:bool, threshold:int, base_fee:int, area_id:?int, area:string, amount_to_free:int}
      */
-    public function quote(DeliveryArea $area, int $subtotal): array
+    public function quote(?DeliveryArea $area, int $subtotal): array
     {
         $threshold = Setting::int('free_delivery_threshold');
-        $baseFee = max(0, $area->baseFee());
-        $freeArea = $area->free_delivery_eligible && self::isFreeRegion($area->region);
+        $baseFee = max(0, $area ? $area->baseFee() : Setting::int('default_delivery_fee'));
+        $freeArea = $area ? $area->free_delivery_eligible && self::isFreeRegion($area->region) : true;
         $free = $freeArea && $subtotal >= $threshold;
         $fee = $free ? 0 : $baseFee;
 
@@ -65,8 +67,8 @@ class DeliveryPricing
             'free_area' => $freeArea,
             'threshold' => $threshold,
             'base_fee' => $baseFee,
-            'area_id' => $area->id,
-            'area' => $area->label(),
+            'area_id' => $area?->id,
+            'area' => $area?->label() ?? 'Your shared location',
             'amount_to_free' => $free || ! $freeArea ? 0 : max(0, $threshold - $subtotal),
         ];
     }

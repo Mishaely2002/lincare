@@ -196,7 +196,7 @@
                     <div class="flex justify-between border-t border-line pt-2 text-lg font-extrabold text-deep"><dt>Total</dt><dd>{{ Money::format($cartSubtotal + ($cartSubtotal >= $freeThreshold ? 0 : $defaultFee)) }}</dd></div>
                 </dl>
                 @if ($cartSubtotal < $freeThreshold)
-                    <p class="mt-2 text-xs text-muted">Add {{ Money::format($freeThreshold - $cartSubtotal) }} more for FREE delivery in Dar es Salaam (orders of {{ Money::format($freeThreshold) }} or more). Exact fee depends on your area.</p>
+                    <p class="mt-2 text-xs text-muted">Add {{ Money::format($freeThreshold - $cartSubtotal) }} more for FREE delivery in Dar es Salaam (orders of {{ Money::format($freeThreshold) }} or more).</p>
                 @endif
                 <a href="{{ route('cart.continue') }}" class="btn btn-red mt-4 w-full">Proceed to Checkout <x-lc-icon name="arrow-right" class="size-4" /></a>
             @endif

@@ -30,10 +30,10 @@
                     <div><dt class="text-xs font-bold uppercase tracking-wider text-muted">Name</dt><dd class="text-deep">{{ $draft['customer_name'] }}</dd></div>
                     <div><dt class="text-xs font-bold uppercase tracking-wider text-muted">Phone</dt><dd class="text-deep">{{ $draft['customer_phone'] }}</dd></div>
                     <div class="sm:col-span-2"><dt class="text-xs font-bold uppercase tracking-wider text-muted">Email</dt><dd class="text-deep break-all">{{ $draft['customer_email'] }}</dd></div>
-                    <div class="sm:col-span-2"><dt class="text-xs font-bold uppercase tracking-wider text-muted">Address</dt>
-                        <dd class="text-deep">{{ collect([$draft['house_number'] ?? null, $draft['street']])->filter()->implode(', ') }}<br>{{ $area->ward }}, {{ $area->district }}, {{ $area->region }}
-                            @if (! empty($draft['landmark']))<br><span class="text-muted">Landmark:</span> {{ $draft['landmark'] }}@endif
-                            @if (! empty($draft['gps_latitude']))<br><span class="font-semibold text-[#0F7A3D]">GPS location shared{{ ! empty($draft['gps_accuracy']) ? ' (about '.number_format((float) $draft['gps_accuracy']).' m)' : '' }}</span>@endif</dd></div>
+                    <div class="sm:col-span-2"><dt class="text-xs font-bold uppercase tracking-wider text-muted">Location</dt>
+                        <dd class="text-deep">@if (! empty($draft['house_number'])){{ $draft['house_number'] }}<br>@endif
+                            @if (! empty($draft['landmark']))<span class="text-muted">Landmark:</span> {{ $draft['landmark'] }}<br>@endif
+                            @if (! empty($draft['gps_latitude']))<span class="font-semibold text-[#0F7A3D]">GPS location shared{{ ! empty($draft['gps_accuracy']) ? ' (about '.number_format((float) $draft['gps_accuracy']).' m)' : '' }}</span>@else<span class="text-muted">No GPS pin: Customer Care will call you to confirm the location.</span>@endif</dd></div>
                     @if (! empty($draft['delivery_instructions']))
                         <div class="sm:col-span-2"><dt class="text-xs font-bold uppercase tracking-wider text-muted">Instructions</dt><dd class="text-deep">{{ $draft['delivery_instructions'] }}</dd></div>
                     @endif
@@ -71,10 +71,10 @@
                 <h2 class="text-xl tracking-tight mb-4">Payment summary</h2>
                 <dl class="space-y-2 text-[15px]">
                     <div class="flex justify-between"><dt class="text-muted">Products</dt><dd class="font-semibold text-deep">{{ Money::format($quote['subtotal']) }}</dd></div>
-                    <div class="flex justify-between"><dt class="text-muted">Delivery ({{ $area->ward }})</dt>
+                    <div class="flex justify-between"><dt class="text-muted">Delivery</dt>
                         <dd class="font-semibold {{ $quote['free_delivery'] ? 'text-[#0F7A3D]' : 'text-deep' }}">{{ $quote['free_delivery'] ? 'FREE' : Money::format($quote['delivery_fee']) }}</dd></div>
                     @if ($quote['amount_to_free'] > 0)
-                        <p class="text-xs text-muted">Add {{ Money::format($quote['amount_to_free']) }} more in products for free delivery (Dar es Salaam orders of {{ Money::format($quote['threshold']) }} or more).</p>
+                        <p class="text-xs text-muted">Add {{ Money::format($quote['amount_to_free']) }} more in products for free delivery (orders of {{ Money::format($quote['threshold']) }} or more).</p>
                     @endif
                     <div class="mt-3 flex justify-between border-t border-line pt-3 text-lg font-bold"><dt>Total to pay</dt><dd>{{ Money::format($quote['total']) }}</dd></div>
                 </dl>

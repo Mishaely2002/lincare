@@ -130,36 +130,47 @@ class CheckoutPaymentTest extends TestCase
         $this->get(route('checkout.review'))->assertOk()->assertSee('FREE')->assertSee('TSh 90,000');
     }
 
-    public function test_free_delivery_starts_at_exactly_70000_and_only_in_dar_es_salaam(): void
+    public function test_free_delivery_starts_at_exactly_70000(): void
     {
         $customer = $this->userWithRole(Access::CUSTOMER);
         $product = Product::factory()->published()->withStock(20)->create(['price' => 35000]);
-        $pwani = DeliveryArea::create(['region' => 'Pwani', 'district' => 'Kibaha', 'ward' => 'Mailimoja', 'delivery_fee' => 9000]);
 
         $this->actingAs($customer)->post(route('cart.add'), ['product_id' => $product->id, 'quantity' => 2]); // 70,000 exactly
         $this->post(route('checkout.store'), $this->details());
         $this->get(route('checkout.review'))->assertOk()->assertSee('FREE')->assertSee('TSh 70,000');
 
-        // Same cart outside Dar es Salaam pays the area fee.
-        $this->post(route('checkout.store'), $this->details(['delivery_area_id' => $pwani->id]));
-        $this->get(route('checkout.review'))->assertOk()->assertSee('TSh 9,000')->assertSee('TSh 79,000')->assertDontSee('more in products for free delivery');
-
-        $quote = app(\App\Services\DeliveryPricing::class)->quote($this->area, 69999);
+        // Orders placed with the shared location pay the standard fee from Settings below the threshold.
+        $quote = app(\App\Services\DeliveryPricing::class)->quote(null, 69999);
         $this->assertFalse($quote['free_delivery']);
+        $this->assertSame(3000, $quote['delivery_fee']);
         $this->assertSame(1, $quote['amount_to_free']);
+
+        // Area pricing still works for areas Customer Care records (outside Dar es Salaam: area fee, never free).
+        $pwani = DeliveryArea::create(['region' => 'Pwani', 'district' => 'Kibaha', 'ward' => 'Mailimoja', 'delivery_fee' => 9000]);
+        $this->assertSame(9000, app(\App\Services\DeliveryPricing::class)->quote($pwani, 70000)['delivery_fee']);
     }
 
-    public function test_area_specific_fee_and_inactive_area_rejected(): void
+    public function test_checkout_needs_a_shared_location_or_a_landmark(): void
     {
         $customer = $this->userWithRole(Access::CUSTOMER);
         $product = Product::factory()->published()->withStock(20)->create(['price' => 5000]);
-        $far = DeliveryArea::create(['district' => 'Kigamboni', 'ward' => 'Kibada', 'delivery_fee' => 7000]);
-        $closed = DeliveryArea::create(['district' => 'Temeke', 'ward' => 'Keko', 'is_active' => false]);
-
         $this->actingAs($customer)->post(route('cart.add'), ['product_id' => $product->id, 'quantity' => 1]);
-        $this->post(route('checkout.store'), $this->details(['delivery_area_id' => $closed->id]))->assertSessionHasErrors('delivery_area_id');
-        $this->post(route('checkout.store'), $this->details(['delivery_area_id' => $far->id]))->assertRedirect(route('checkout.review'));
-        $this->get(route('checkout.review'))->assertSee('TSh 7,000')->assertSee('TSh 12,000');
+
+        // No region, district, ward or street fields any more.
+        $this->get(route('checkout'))->assertOk()->assertSee('Share my location')
+            ->assertDontSee('name="delivery_area_id"', false)->assertDontSee('name="street"', false);
+
+        // Neither a pin nor a landmark: asked to share the location.
+        $this->post(route('checkout.store'), $this->details(['landmark' => '']))->assertSessionHasErrors(['gps_latitude', 'landmark']);
+
+        // GPS pin only: accepted, standard fee.
+        $this->post(route('checkout.store'), $this->details(['landmark' => '', 'gps_latitude' => '-6.6612', 'gps_longitude' => '39.2145', 'gps_accuracy' => '12']))
+            ->assertRedirect(route('checkout.review'));
+        $this->get(route('checkout.review'))->assertOk()->assertSee('GPS location shared')->assertSee('TSh 3,000')->assertSee('TSh 8,000');
+
+        // Landmark only (location could not be shared): accepted; Customer Care confirms by phone.
+        $this->post(route('checkout.store'), $this->details())->assertRedirect(route('checkout.review'));
+        $this->get(route('checkout.review'))->assertOk()->assertSee('Customer Care will call you');
     }
 
     // ── Placing orders / ClickPesa ─────────────────────────────
@@ -185,7 +196,7 @@ class CheckoutPaymentTest extends TestCase
         $this->assertSame('pending_payment', $order->status);
         $this->assertSame('pending', $order->payment_status);
         $this->assertSame([20000, 3000, 23000], [$order->subtotal, $order->delivery_fee, $order->total]);
-        $this->assertSame(['Wazo', 'Kinondoni', 'Wazo Road'], [$order->ward, $order->district, $order->street]);
+        $this->assertSame([null, null, 'Near The Lux', 'Plot 12'], [$order->ward, $order->district, $order->landmark, $order->house_number]);
         $this->assertSame($product->name, $order->items->first()->product_name);
         $this->assertSame('reserved', $order->stock_state);
         $this->assertSame(2, $product->inventory()->value('quantity_reserved'));
